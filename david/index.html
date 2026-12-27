@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>목자, 다윗</title>
+<meta name="claude:search" content="브라우저에서 바로 하는 3인칭 3D 액션 어드벤처 게임. 소년 다윗이 되어 흩어진 양을 모으고, 밤 골짜기에서 늑대와 곰과 사자를 물리치고, 엘라 골짜기에서 골리앗과 맞섭니다. 시편 23편과 사무엘상 17장을 바탕으로 한 크리스천 성경 게임으로, 물매 조준과 구르기 전투, 컷신이 있는 세 장으로 이루어져 있습니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1a120b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu" data-mode="loading">
+<canvas id="view" aria-label="게임 화면"></canvas>
+<div id="shade"></div>
+
+<div id="hud">
+  <div id="goal" aria-live="polite"><b id="goalT"></b><span id="goalS"></span></div>
+  <div id="boss"><b id="bossN"></b><div class="bar"><i id="bossF"></i></div></div>
+  <div id="vit">
+    <div id="pips" aria-label="매끄러운 돌"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bar hp" title="체력"><i id="hpF"></i></div><div class="bar st" title="기력"><i id="stF"></i></div><div class="bar pr" title="찬양"><i id="prF"></i></div>
+  </div>
+  <svg id="aim" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle id="aimC" cx="24" cy="24" r="20"/><circle class="dot" cx="24" cy="24" r="1.8"/></svg>
+  <div id="mark"><i></i><span id="markD"></span></div>
+  <div class="ebar"><i></i></div><div class="ebar"><i></i></div><div class="ebar"><i></i></div><div class="ebar"><i></i></div>
+  <div id="prompt"></div><div id="tip"></div><div id="toast" role="status"></div>
+</div>
+<div id="stick"><div id="knob"></div></div>
+<div id="pad"><button data-k="aim">물매</button><button data-k="melee">지팡이</button><button data-k="dodge">구르기</button><button data-k="act">행동</button><button data-k="praise" id="padPraise">찬양</button><button data-k="pause" aria-label="일시정지">Ⅱ</button></div>
+
+<div id="lb1"></div><div id="lb2"></div>
+<div id="cap" aria-live="polite"><p id="capText"></p><span id="capRef"></span></div>
+<div id="chap"><span id="chN"></span><b id="chT"></b><small id="chS"></small></div>
+<div id="fade"></div>
+
+<section class="screen" id="title">
+  <div class="col">
+    <h1>목자, 다윗</h1>
+    <p>잃어버린 한 마리를 찾아 나선 소년이 거인 앞에 서기까지</p>
+    <nav><button id="cont" class="main" data-do="cont" hidden></button><button id="new" data-do="new">새로 시작</button><button data-do="open" data-to="chapters">장 선택</button><button data-do="open" data-to="opts">설정</button><button data-do="open" data-to="help">조작법</button></nav>
+  </div>
+</section>
+<section class="screen sub" id="chapters"><div class="panel"><h2>장 선택</h2>
+  <button data-do="chapter" data-ch="1"><b>1장 푸른 초장</b><small></small></button><button data-do="chapter" data-ch="2"><b>2장 사망의 음침한 골짜기</b><small></small></button><button data-do="chapter" data-ch="3"><b>3장 엘라 골짜기</b><small></small></button>
+  <button class="back" data-do="back">돌아가기</button></div></section>
+<section class="screen sub" id="opts"><div class="panel"><h2>설정</h2>
+  <label>음악<input type="range" id="music" min="0" max="1" step=".05"></label><label>효과음<input type="range" id="sfx" min="0" max="1" step=".05"></label><label>시점 감도<input type="range" id="sens" min=".3" max="2.5" step=".1"></label>
+  <label>난이도<select id="level"><option value="easy">이야기 중심</option><option value="normal">보통</option><option value="hard">어려움</option></select></label>
+  <label>그래픽<select id="quality"><option value="auto">자동</option><option value="low">낮음</option><option value="medium">중간</option><option value="high">높음</option></select></label>
+  <p class="note">풀의 밀도는 다음 장을 불러올 때부터 바뀝니다.</p><button class="back" data-do="back">돌아가기</button></div></section>
+<section class="screen sub" id="help"><div class="panel"><h2>조작법</h2>
+  <dl class="keys"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>이동</dd><dt><kbd>Shift</kbd></dt><dd>달리기</dd><dt>마우스, <kbd>방향키</kbd></dt><dd>시점</dd><dt>왼쪽 버튼, <kbd>K</kbd></dt><dd>길게 눌러 물매 돌리기, 놓으면 던지기</dd><dt>오른쪽 버튼, <kbd>F</kbd></dt><dd>지팡이</dd><dt><kbd>Space</kbd></dt><dd>구르기, 컷신 넘기기</dd><dt><kbd>E</kbd></dt><dd>양 부르기, 불 밝히기, 줍기</dd><dt><kbd>R</kbd></dt><dd>찬양: 회복하고 적을 물러서게 합니다</dd><dt><kbd>Tab</kbd></dt><dd>적 고정</dd></dl>
+  <p class="note">휴대폰에서는 왼쪽을 끌어 이동하고 오른쪽을 끌어 둘러봅니다. 게임패드도 연결할 수 있습니다.</p><button class="back" data-do="back">돌아가기</button></div></section>
+<section class="screen" id="pause"><div class="panel"><h2>잠시 멈춤</h2><button class="main" data-do="resume">계속하기</button><button data-do="open" data-to="opts">설정</button><button data-do="open" data-to="help">조작법</button><button data-do="restart">이 장 다시 시작</button><button data-do="title">처음 화면으로</button></div></section>
+<section class="screen" id="end"><div class="col"><h1>목자, 다윗</h1><p>끝까지 함께해 주셔서 고맙습니다.</p><p id="result"></p><nav><button class="main" data-do="title">처음 화면으로</button></nav><p class="note">성경 본문: 개역한글(1961). 골리앗의 방패, 창, 투구를 차례로 떨어뜨리는 전투와 골짜기의 여정은 게임을 위해 덧붙인 이야기입니다.</p></div></section>
+
+<div id="load"><h1>목자, 다윗</h1><div class="bar"><i id="loadF"></i></div><p id="loadT">게임을 불러오고 있습니다</p></div>
+<noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
+<script>
+addEventListener('error', e => { if (document.getElementById('load').classList.contains('off')) return; let gl; try { gl = document.createElement('canvas').getContext('webgl2'); } catch {} document.getElementById('loadT').textContent = gl ? '게임을 불러오지 못했습니다. 새로고침해 주세요.' : '이 브라우저에서는 WebGL2를 쓸 수 없습니다. 최신 크롬, 엣지, 사파리에서 열어 주세요.'; }, true);
+addEventListener('unhandledrejection', e => dispatchEvent(new ErrorEvent('error', { message: e.reason })));
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+// 키보드·마우스, 터치, 게임패드 입력을 하나로 모은다
+import { G, clamp } from './state.js';
+import { canvas } from './engine.js';
+
+export const I = { mx: 0, mz: 0, run: false, aim: false, lx: 0, ly: 0, hit: {}, touch: matchMedia('(pointer:coarse)').matches };
+export const pressed = k => { const v = I.hit[k]; I.hit[k] = false; return v; };
+const keys = {}, press = k => { I.hit[k] = true; };
+const MAP = { Space: 'dodge', KeyL: 'dodge', KeyF: 'melee', KeyJ: 'melee', KeyE: 'act', KeyR: 'praise', Tab: 'lock', Escape: 'pause', KeyP: 'pause', Enter: 'skip' };
+addEventListener('keydown', e => {
+  if (e.target.closest?.('input,select')) return;
+  if (G.mode !== 'title' && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !(e.target.closest?.('button') && G.mode === 'pause')) e.preventDefault();
+  if (!e.repeat) { if (MAP[e.code]) press(MAP[e.code]); if (e.code === 'Space') press('skip'); } keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+let mouseAim = false, touchAim = false, mouseSeen = false, edge = 0;
+export const clearInput = () => { for (const k in keys) keys[k] = false; mouseAim = touchAim = false; I.hit = {}; stick.x = stick.y = 0; };
+addEventListener('blur', () => { clearInput(); if (G.mode === 'play') press('pause'); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+let hadLock = false;
+export function lockPointer() { if (I.touch || document.pointerLockElement) return; try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* 잠금을 막은 환경에서는 일반 마우스 이동으로 시점을 돌린다 */ } }
+export const freePointer = () => { hadLock = false; document.exitPointerLock?.(); };
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) hadLock = true; else if (hadLock) { hadLock = false; if (G.mode === 'play') press('pause'); } });
+canvas.addEventListener('mousedown', e => { if (I.touch) return; if (G.mode === 'cine') { press('skip'); return; } if (G.mode !== 'play') return; lockPointer(); if (e.button === 0) mouseAim = true; if (e.button === 2) press('melee'); });
+addEventListener('mouseup', e => { if (e.button === 0) mouseAim = false; });
+addEventListener('mousemove', e => { if (I.touch || G.mode !== 'play') return; const s = .0023 * G.save.sens; I.lx += clamp(e.movementX, -150, 150) * s; I.ly += clamp(e.movementY, -150, 150) * s; mouseSeen = true; edge = document.pointerLockElement ? 0 : e.clientX < 24 ? -1 : e.clientX > innerWidth - 24 ? 1 : 0; });
+
+/* 터치 */
+const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, knob = document.getElementById('knob'), base = document.getElementById('stick');
+addEventListener('touchstart', () => { if (!I.touch) { I.touch = true; document.body.classList.add('touch'); } }, { passive: true });
+if (I.touch) document.body.classList.add('touch');
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return; if (G.mode === 'cine') { press('skip'); return; }
+  if (e.clientX < innerWidth * .42 && stick.id === null) { Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); base.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;bottom:auto;opacity:1`; } else if (look.id === null) Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY });
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId === stick.id) { const dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, d = Math.hypot(dx, dy), k = Math.min(1, 52 / (d || 1)); stick.x = dx * k / 52; stick.y = dy * k / 52; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; }
+  if (e.pointerId === look.id) { const s = .0062 * G.save.sens; I.lx += (e.clientX - look.x) * s; I.ly += (e.clientY - look.y) * s; look.x = e.clientX; look.y = e.clientY; }
+});
+const up = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; base.style.cssText = ''; } if (e.pointerId === look.id) { look.id = null; touchAim = false; } };
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+for (const b of document.querySelectorAll('#pad button')) b.addEventListener('pointerdown', e => { e.preventDefault(); const k = b.dataset.k; if (k === 'aim') { touchAim = true; Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY }); } else press(k); });
+
+/* 게임패드(표준 배치) */
+const was = {};
+function pad(dt) {
+  const p = navigator.getGamepads?.()?.[0]; if (!p) return null; const dz = v => Math.abs(v) < .16 ? 0 : v, b = i => p.buttons[i]?.pressed;
+  I.lx += dz(p.axes[2]) * 2.9 * dt * G.save.sens; I.ly += dz(p.axes[3]) * 2 * dt * G.save.sens;
+  for (const [i, ks] of [[0, ['dodge', 'skip']], [2, ['melee']], [1, ['act']], [3, ['praise']], [11, ['lock']], [9, ['pause']]]) { if (b(i) && !was[i]) ks.forEach(press); was[i] = b(i); }
+  return { x: dz(p.axes[0]), y: dz(p.axes[1]), aim: b(7), run: b(5) || b(6) };
+}
+export function pollInput(dt) {
+  let gp = null; try { gp = pad(dt); } catch { /* 게임패드 접근이 막힌 환경 */ }
+  let x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x + (gp?.x || 0), z = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - stick.y - (gp?.y || 0); const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+  I.mx = x; I.mz = z; I.run = !!(keys.ShiftLeft || keys.ShiftRight || gp?.run || Math.hypot(stick.x, stick.y) > .93); I.aim = mouseAim || touchAim || !!keys.KeyK || !!gp?.aim;
+  I.lx += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) + edge) * 2.1 * dt; I.ly += ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 1.3 * dt;
+}

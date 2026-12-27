@@ -63,3 +63,8 @@ python3 -m http.server 8000
 - **Assets**: Images should be optimized for web performance
 - **Single File**: All styles are embedded in index.html for simplicity and faster loading
 - **No Build Process**: Pure HTML/CSS, no bundlers or preprocessors needed
+## 게임: `david/`
+〈목자, 다윗〉은 `david/index.html`에서 실행되는 독립된 3D 게임입니다(배포 주소는 사이트의 `/david/`). 빌드 과정 없이 ES 모듈로 동작하며, 로컬에서는 반드시 HTTP 서버로 열어야 합니다.
+- `js/story.js` 장별 진행과 컷신, `js/actors.js` 전투와 AI, `js/world.js` 지형과 소품, `js/models.js` 캐릭터 모델, `js/engine.js` 렌더링, `js/audio.js` 음악과 효과음
+- `vendor/three.min.js`는 three.js 0.187.0과 후처리 패스를 묶은 파일입니다
+- 성경 본문은 개역한글(1961)을 사용합니다. 본문을 추가할 때는 원문과 대조하세요

@@ -1,0 +1,55 @@
+// 진입점: 메뉴, 설정, 게임 루프
+import { G, tasks, clamp, damp, persist } from './state.js';
+import { updateEngine, render, setQuality, watchFrame, quality, compile, post, camera, renderer } from './engine.js';
+import { updateStones, updateWaves } from './actors.js';
+import { updateCamera } from './camera.js';
+import { pollInput, pressed, clearInput, lockPointer, freePointer, I } from './input.js';
+import { ui, updateUI, $ } from './ui.js';
+import { startAudio, setMusic, setVolumes, suspendAudio, play } from './audio.js';
+import { titleScene, startChapter } from './story.js';
+import { ground } from './world.js';
+
+let paused = null;
+function sim(dt) { // 게임 시간 dt만큼 한 번 진행
+  if (G.slowT > 0) { G.slowT -= dt; if (G.slowT <= 0) G.slow = 1; }
+  let s = G.slow; if (G.boss?.phase === 4 && G.boss.st === 'final' && G.player.aiming) s = Math.min(s, .38);
+  const d = dt * s; G.time += d; if (G.mode === 'play') G.stats.time += dt; post.focus.value = damp(post.focus.value, s < .5 ? 1 : 0, 7, dt);
+  pollInput(dt); for (const t of [...tasks]) if (tasks.has(t)) t.tick(dt);
+  if (!G.player || G.mode === 'loading') { I.lx = I.ly = 0; return; }
+  if (G.mode === 'play') { if (pressed('pause')) { pause(); return; } G.prompt = G.prompter?.() || null; if (pressed('act')) G.onAct?.(); } else { G.prompt = null; if (G.mode === 'cine' && pressed('pause')) { pause(); return; } }
+  G.player.update(d); for (const x of G.sheep) x.update(d); for (const e of [...G.enemies]) if (!e.gone) e.update(d); updateStones(d); updateWaves(d); for (const u of G.updaters) u(d);
+  updateEngine(d); updateCamera(d, dt); I.lx = I.ly = 0; updateUI(dt);
+}
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const ms = now - last; last = now; if (document.hidden) return; if (G.manual) return; watchFrame(ms);
+  if (G.mode === 'pause') { pollInput(0); if (pressed('pause')) resume(); I.lx = I.ly = 0; return; }
+  sim(clamp(ms / 1000, .001, .05)); if (G.player && G.level) render(G.player.pos);
+}
+
+function pause() { paused = G.mode; G.mode = 'pause'; document.body.dataset.mode = 'pause'; clearInput(); freePointer(); suspendAudio(true); ui.screen('pause'); }
+function resume() { if (!paused) return; G.mode = paused; paused = null; clearInput(); suspendAudio(false); ui.screen(null); lockPointer(); last = performance.now(); }
+function toTitle() { paused = null; suspendAudio(false); freePointer(); document.body.classList.remove('letter'); ui.boss(null); G.raid = false; titleScene(); refresh(); ui.fade(0, .8); ui.screen('title'); }
+function begin(n) { startAudio(); G.raid = false; G.prompter = G.onAct = null; paused = null; suspendAudio(false); document.body.classList.remove('letter'); lockPointer(); startChapter(n); }
+
+const NAMES = ['', '푸른 초장', '음침한 골짜기', '엘라 골짜기'];
+function refresh() {
+  const c = G.save.chapter; $('cont').hidden = !c; $('cont').textContent = c ? `이어하기: ${c}장 ${NAMES[c]}` : ''; $('new').classList.toggle('main', !c);
+  document.querySelectorAll('#chapters [data-ch]').forEach(b => { const n = +b.dataset.ch; b.disabled = n > G.save.unlocked; b.querySelector('small').textContent = n > G.save.unlocked ? '앞 장을 마치면 열립니다' : ['', '흩어진 양을 모으고 물매를 익힙니다', '늑대와 곰, 사자가 도사린 밤길입니다', '매끄러운 돌 다섯을 들고 골리앗 앞에 섭니다'][n]; });
+}
+let back = 'title'; const open = id => { back = G.mode === 'pause' ? 'pause' : 'title'; ui.screen(id); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-do]'); if (!b) return; startAudio(); play('ui'); const a = b.dataset.do;
+  if (a === 'cont') begin(G.save.chapter); if (a === 'new') begin(1); if (a === 'chapter') begin(+b.dataset.ch); if (a === 'open') open(b.dataset.to); if (a === 'back') ui.screen(back); if (a === 'resume') resume(); if (a === 'restart') begin(G.chapter); if (a === 'title') toTitle();
+});
+addEventListener('keydown', e => { if (e.code === 'Escape' && document.querySelector('.screen.sub.on')) { e.stopPropagation(); ui.screen(back); I.hit.pause = false; } });
+for (const id of ['music', 'sfx', 'sens', 'quality', 'level']) { const el = $(id); el.value = G.save[id]; el.addEventListener('input', () => { G.save[id] = el.type === 'range' ? +el.value : el.value; persist(); setVolumes(); if (id === 'quality') setQuality(); }); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && (G.mode === 'play' || G.mode === 'cine')) pause(); });
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); $('load').classList.remove('off'); $('loadT').textContent = '그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'; });
+
+G.dev = { sim, render: () => render(G.player.pos), begin, camera, quality, ground, I };
+const step = (t, p) => new Promise(r => { $('loadT').textContent = t; $('loadF').style.transform = `scaleX(${p})`; requestAnimationFrame(() => setTimeout(r, 20)); });
+await step('빛과 하늘을 준비하고 있습니다', .25); setQuality();
+await step('들판을 가꾸고 있습니다', .5); titleScene(); updateUI(0);
+await step('양 떼를 풀어놓고 있습니다', .8); updateCamera(.016, .016); compile(); render(G.player.pos);
+await step('준비되었습니다', 1); refresh(); $('load').classList.add('off'); ui.screen('title'); last = performance.now(); requestAnimationFrame(frame);
