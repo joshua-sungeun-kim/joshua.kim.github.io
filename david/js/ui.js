@@ -1,10 +1,12 @@
 // 화면 표시: HUD, 자막, 메뉴
 import { G, T, clamp, V, dist2 } from './state.js';
 import { camera } from './engine.js';
-import { I } from './input.js';
+import { I, freePointer, lockPointer } from './input.js';
+import { SKILLS, PSALM23 } from './lore.js';
 export const $ = id => document.getElementById(id);
 const set = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
-let capT = 0, toastT = 0;
+let capT = 0, toastT = 0, chosen = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b && chosen) { const d = chosen; chosen = null; d(b.dataset.pick); } });
 export const ui = {
   verse(text, ref, secs = 6) { set($('capText'), text); set($('capRef'), ref || ''); $('cap').className = 'on verse'; capT = secs; },
   say(who, text, secs = 4) { set($('capText'), text); set($('capRef'), who); $('cap').className = 'on talk'; capT = secs; },
@@ -16,6 +18,14 @@ export const ui = {
   boss(name) { $('boss').classList.toggle('on', !!name); if (name) set($('bossN'), name); },
   chapter(n, name, sub) { set($('chN'), n); set($('chT'), name); set($('chS'), sub); $('chap').classList.remove('on'); void $('chap').offsetWidth; $('chap').classList.add('on'); },
   chapterOff() { $('chap').classList.remove('on'); },
+  // 카드 가운데 하나를 고를 때까지 게임을 멈춘다
+  async choose(title, sub, cards) {
+    const was = G.mode; G.mode = 'choose'; document.body.dataset.mode = 'choose'; freePointer(); set($('pickT'), title); set($('pickS'), sub); const box = $('pickL'); box.replaceChildren(...cards.map(c => { const b = document.createElement('button'), k = document.createElement('i'), n = document.createElement('b'), d = document.createElement('span'); b.dataset.pick = c.id; k.textContent = c.kind || ''; n.textContent = c.name; d.textContent = c.text || ''; b.append(...(c.kind ? [k] : []), n, d); return b; }));
+    box.classList.toggle('one', cards.length === 1); ui.screen('pick'); const id = await new Promise(done => { chosen = done; }); ui.screen(null); G.mode = was; I.hit = {}; lockPointer(); return id;
+  },
+  scroll() {
+    const L = $('scrollL'); L.replaceChildren(...PSALM23.map((t, i) => { const p = document.createElement('p'), on = G.save.verses.includes(i); p.className = on ? '' : 'none'; p.textContent = on ? `${i + 1}절. ${t}` : `${i + 1}절. 아직 찾지 못했습니다`; return p; })); set($('scrollK'), G.save.skills.length ? '받은 은사: ' + G.save.skills.map(k => SKILLS[k].name).join(', ') : '아직 받은 은사가 없습니다');
+  },
   busy(on) { $('fade').textContent = on ? '다음 장을 불러오고 있습니다' : ''; },
   fade(v, secs = 1) { const f = $('fade'); f.style.transition = `opacity ${secs}s`; f.style.opacity = v; },
   screen(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); document.body.classList.toggle('menu', !!id); if (id && !I.touch) $(id).querySelector('button:not([disabled]),a')?.focus({ preventScroll: true }); },

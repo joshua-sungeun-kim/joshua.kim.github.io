@@ -187,7 +187,7 @@ function army(group, r, zMin, zMax, face, side, banner) {
 }
 
 const streamX = z => -38 + Math.sin(z * .06) * 6, pathX = z => Math.sin(z * .045) * 15, streamZ = x => 42 + Math.sin(x * .07) * 3.5;
-export { pathX, streamZ };
+export { pathX, streamX, streamZ };
 const canyonW = z => 7.5 + 8 * (Math.exp(-(((z - 42) / 13) ** 2)) + Math.exp(-(((z + 4) / 13) ** 2)) + Math.exp(-(((z + 40) / 11) ** 2))) + 13 * Math.exp(-(((z + 80) / 14) ** 2));
 
 export const LEVELS = {
@@ -253,7 +253,7 @@ export const LEVELS = {
 };
 
 export function loadLevel(n) {
-  if (G.level) { scene.remove(G.level); LODS.length = 0; G.level.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
+  if (G.level) { scene.remove(G.level); LODS.length = 0; G.level.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); o.skeleton?.dispose(); }); for (const a of [G.player, ...G.sheep, ...G.enemies]) a?.root?.traverse(o => o.skeleton?.dispose()); }
   const def = LEVELS[n], group = new T.Group(); Object.assign(G, { level: group, def, enemies: [], sheep: [], stones: [], updaters: [], obstacles: [], fires: [], gate: null, arena: false, marker: null, prompt: null, boss: null });
   U.uWind.value = def.wind; setSky(def.sky); buildTerrain(def, group); buildWater(def, group); def.build(group, seeded(n * 991)); buildGrass(def, group); scene.add(group); updateLod(V(def.start[0], 0, def.start[1]), 0, true); G.updaters.push(dt => updateLod(camera.position, dt));
   let acc = 0; G.updaters.push(dt => { // 공기 중에 떠다니는 꽃가루, 밤에는 반딧불

@@ -8,49 +8,25 @@ import { ui, key } from './ui.js';
 import { play, setMusic } from './audio.js';
 import { pressed } from './input.js';
 import { need } from './assets.js';
+import { one } from './pasture.js';
 
 const at = (x, y, z) => onGround(x, z, y), P = () => G.player;
-const near = (p, r) => until(() => G.mode === 'play' && dist2(P().pos, p) < r);
-const live = () => G.enemies.filter(e => e.hp > 0);
-const checkpoint = (p, yaw) => { G.checkpoint = p.clone(); G.checkYaw = yaw; };
+export const near = (p, r) => until(() => G.mode === 'play' && dist2(P().pos, p) < r);
+export const live = () => G.enemies.filter(e => e.hp > 0);
+export const checkpoint = (p, yaw) => { G.checkpoint = p.clone(); G.checkYaw = yaw; };
 // 카메라가 플레이어를 기준으로 움직이도록 상대 좌표를 만든다
-const rel = (f, r, y) => () => { const p = P(), s = Math.sin(p.yaw), c = Math.cos(p.yaw); return V(p.pos.x + s * f - c * r, p.pos.y + y, p.pos.z + c * f + s * r); };
+export const rel = (f, r, y) => () => { const p = P(), s = Math.sin(p.yaw), c = Math.cos(p.yaw); return V(p.pos.x + s * f - c * r, p.pos.y + y, p.pos.z + c * f + s * r); };
 
 export function prepare(n) {
-  tasks.clear(); dropShot(); G.targets = []; G.waves = []; G.over = false; G.fold = false; G.onPenned = G.onBeaten = G.onBreak = G.onFinal = null; G.chapter = n; G.slow = 1; G.slowT = 0;
+  tasks.clear(); dropShot(); G.targets = []; G.waves = []; G.over = false; G.fold = false; G.night = false; G.onPrey = G.onHowl = G.onParry = G.onRetry = null; G.prompter = G.onAct = null; G.onPenned = G.onBeaten = G.onBreak = G.onFinal = null; G.chapter = n; G.slow = 1; G.slowT = 0;
   loadLevel(n); G.player ||= new Player(); const p = P(), [x, z, yaw] = G.def.start; p.reset(); p.carry = p.play = p.custom = p.faceYaw = p.walkTo = null; p.smooth = 0; p.place(V(x, 0, z), yaw); checkpoint(p.pos, yaw); ui.boss(null); ui.goal(''); ui.tip(''); ui.hush();
 }
 export function titleScene() { prepare(1); G.mode = 'title'; const p = P(); p.yaw = p.root.rotation.y = 2.2; for (const [x, z] of [[6, 31], [8.5, 34], [1, 29.5], [5, 27], [-3, 28], [10, 30]]) new Sheep(x, z); setMusic('pasture'); }
 let starting = 0;
-export async function startChapter(n) {
+export async function startChapter(n, stage = 0) {
   const turn = ++starting;
-  G.mode = 'loading'; ui.screen(null); ui.fade(1, .6); const ready = need(n); await wait(.7); ui.busy(true); try { await ready; } catch { ui.busy(false); ui.toast('그림 파일을 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요', 8); ui.fade(0, .5); G.mode = 'title'; ui.screen('title'); return; } if (turn !== starting) return; ui.busy(false); prepare(n); if (n === 1) G.stats = { time: 0, hits: 0, throws: 0, falls: 0 };
-  G.save.chapter = n; G.save.unlocked = Math.max(G.save.unlocked, n); persist(); beginCine(); await wait(.3); ui.fade(0, 1.8); [, one, two, three][n]();
-}
-
-/* 1장 */
-async function one() {
-  setMusic('pasture'); G.fold = true; [[27, 45], [47, 14], [-21, 34], [38, -33], [-17, -36], [10, -50]].forEach(([x, z]) => new Sheep(x, z)); const p = P(); p.faceYaw = Math.PI; p.play = true;
-  ui.chapter('1장', '푸른 초장', '베들레헴 들판');
-  await shot({ from: at(52, 17, 62), to: at(30, 10, 50), look: V(0, 2, 0), look2: V(0, 1, 12), dur: 7.5, fov: 48 });
-  await shot({ from: rel(3.4, 2.2, 1.1), to: rel(2.6, 1.2, 1.5), look: rel(0, 0, 1.35), dur: 6.5, fov: 36, verse: ['여호와는 나의 목자시니 내가 부족함이 없으리로다', '시편 23:1'] });
-  p.play = false; await shot({ from: rel(-3, -1.4, 1.9), to: rel(-4.6, -.8, 2.1), look: rel(6, 0, 1.2), dur: 4, fov: 50, say: ['다윗', '양들이 멀리 흩어졌구나. 해가 지기 전에 모두 데려와야 해.'] });
-  endCine(Math.PI);
-  G.targets = [new Jar(11, 22), new Jar(14.5, 20), new Jar(18, 23)]; G.marker = () => G.targets.find(j => !j.gone)?.pos;
-  ui.goal('물매를 연습하세요', '항아리 0 / 3'); ui.tip(`${key('마우스 왼쪽', '물매')} 길게 눌러 돌리고, 고리가 금빛일 때 놓으면 강하게 날아갑니다`);
-  let k = 0; await until(() => { const n = G.targets.filter(j => j.gone).length; if (n !== k) { k = n; ui.sub(`항아리 ${n} / 3`); } return n === 3; });
-  ui.goal('흩어진 양을 우리로 데려오세요', '우리에 들어온 양 0 / 6'); ui.tip(`양에게 다가가 ${key('E', '행동')} 를 누르면 목자의 노래를 듣고 따라옵니다. 돌담 우리로 데려가세요`);
-  let penned = 0, raid = false; G.onPenned = () => { penned++; ui.sub(`우리에 들어온 양 ${penned} / 6`); play('pick'); p.gain(12); if (penned === 1) ui.toast('양들은 목자의 목소리를 압니다'); };
-  G.marker = () => { const f = G.sheep.filter(s => s.st === 'follow'), g = G.sheep.filter(s => s.st === 'graze'); if (f.length && (f.length >= 3 || !g.length)) return V(0, ground(0, 9), 9); return g.sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos))[0]?.pos; };
-  G.prompter = () => G.sheep.some(s => s.st === 'graze' && dist2(s.pos, p.pos) < 9) ? '양 부르기' : null;
-  G.onAct = () => { let n = 0; for (const s of G.sheep) if (s.st === 'graze' && dist2(s.pos, p.pos) < 16) { s.st = 'follow'; s.sound(); n++; } play('call'); ring(p.pos, 16, .8, 0xffe0a0); if (n) ui.tip(''); };
-  await until(() => { if (!raid && penned >= 2 && G.mode === 'play' && p.pos.length() > 20) { raid = true; const a = p.yaw + rand(-.5, .5); for (const o of [-.35, .35]) { const x = p.pos.x + Math.sin(a + o) * 19, z = p.pos.z + Math.cos(a + o) * 19; const q = V(x, 0, z); G.def.clamp(q); new Beast('wolf', q.x, q.z); } play('howl'); setMusic('battle'); ui.toast('늑대가 양을 노립니다!'); ui.tip(`${key('Space', '구르기')} 구르기, ${key('F', '지팡이')} 지팡이. 공격이 닿는 순간 구르면 시간이 느려집니다`); G.raid = true; } if (G.raid && !live().length) { G.raid = false; setMusic('pasture'); ui.tip(''); ui.toast('늑대를 쫓아냈습니다'); } return penned >= 6 && !live().length; });
-  G.onAct = G.prompter = null; G.marker = null; await wait(1); beginCine(); setSky('dusk', 9); setMusic('dusk'); ui.goal(''); ui.tip('');
-  p.pos.set(0, ground(0, 13), 13); p.yaw = Math.PI; p.faceYaw = Math.PI;
-  await shot({ from: at(14, 5, 17), to: at(10, 3.4, 15), look: V(0, 1, 0), dur: 6, fov: 45, verse: ['그가 나를 푸른 초장에 누이시며 쉴만한 물 가으로 인도하시는도다', '시편 23:2'] });
-  await shot({ from: rel(2.6, .9, 1.45), to: rel(2, .6, 1.55), look: rel(0, 0, 1.5), dur: 4, fov: 34, say: ['다윗', '하나, 둘, 셋… 막내 어린양이 보이지 않아.'] }); play('lamb');
-  await shot({ from: rel(-3.6, 1.2, 2), to: rel(-3, .9, 2.1), look: V(0, 4, -80), dur: 4.4, fov: 40, say: ['다윗', '저 울음소리… 골짜기 쪽이야. 혼자 둘 수는 없어.'] });
-  endCine(Math.PI); checkpoint(p.pos, Math.PI); const exit = at(0, 0, -79); G.marker = exit; ui.goal('잃어버린 어린양을 찾으세요', '골짜기 입구로 가세요'); await near(exit, 6); startChapter(2);
+  G.mode = 'loading'; ui.screen(null); ui.fade(1, .6); const ready = need(n); await wait(.7); ui.busy(true); try { await ready; } catch { ui.busy(false); ui.toast('그림 파일을 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요', 8); ui.fade(0, .5); G.mode = 'title'; ui.screen('title'); return; } if (turn !== starting) return; ui.busy(false); prepare(n); if (n === 1) G.stats = { time: 0, hits: 0, throws: 0, falls: 0, perfects: 0, parries: 0 };
+  G.save.chapter = n; G.save.stage = stage; G.save.unlocked = Math.max(G.save.unlocked, n); persist(); beginCine(); await wait(.3); ui.fade(0, 1.8); [, one, two, three][n](stage);
 }
 
 /* 2장 */
@@ -118,5 +94,5 @@ async function three() {
 /* 쓰러졌을 때: 체크포인트에서 다시 일어난다 */
 G.onDeath = async () => {
   G.stats.falls++; slowmo(.35, 1.4); const mode = G.mode; await wait(1.2); if (mode !== 'play') return; G.mode = 'dead'; ui.fade(1, 1.2); await wait(1.1); ui.verse('내 영혼을 소생시키시고 자기 이름을 위하여 의의 길로 인도하시는도다', '시편 23:3', 4.5); await wait(3.2);
-  const p = P(), pr = p.praise; p.reset(); p.praise = Math.max(pr, 40); p.place(G.checkpoint, G.checkYaw); p.inv = 2; G.waves = []; for (const e of G.enemies) e.reset(); if (G.raid) for (const e of live()) { e.pos.copy(onGround(p.pos.x + rand(-16, 16), p.pos.z - 20)); } G.mode = 'play'; ui.fade(0, 1.2); play('grace');
+  const p = P(), pr = p.praise; p.reset(); p.praise = Math.max(pr, 40); p.place(G.checkpoint, G.checkYaw); p.inv = 2; G.waves = []; for (const e of G.enemies) e.reset(); G.onRetry?.(); G.mode = 'play'; ui.fade(0, 1.2); play('grace');
 };

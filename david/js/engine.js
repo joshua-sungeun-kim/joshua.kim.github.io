@@ -1,6 +1,7 @@
 // 렌더러, 후처리, 하늘, 조명, 파티클
 import { T, G, V, clamp, lerp, rand } from './state.js';
 import { A } from './assets.js';
+import { PaintPass } from './paint.js';
 
 // 해 방향으로 안개가 물드는 산란 효과를 모든 재질에 적용한다
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
@@ -134,6 +135,7 @@ const ao = new T.ShaderPass({
 });
 const aoRender = ao.render; ao.render = function (r, w, rd, ...a) { const q = this.uniforms; q.tDepth.value = rd.depthTexture; q.px.value.set(1 / rd.width, 1 / rd.height); const h = Math.tan(camera.fov * Math.PI / 360); q.pr.value.set(camera.near, camera.far, h * camera.aspect, h); q.dens.value = scene.fog.density; aoRender.call(this, r, w, rd, ...a); };
 
+export const paint = new PaintPass(camera);
 const TIERS = { low: { pr: .8, shadow: 1024, msaa: 0, rays: false, grass: 7000, ao: 0 }, medium: { pr: 1, shadow: 2048, msaa: 4, rays: true, grass: 26000, ao: 9 }, high: { pr: 1.5, shadow: 4096, msaa: 4, rays: true, grass: 56000, ao: 16 } };
 export const quality = { tier: null, auto: 1 };
 export function setQuality() {
@@ -145,7 +147,9 @@ export function setQuality() {
   bloom ||= new T.UnrealBloomPass(new T.Vector2(256, 256), .22, .7, 1);
   grade.material.defines = quality.tier.rays ? { RAYS: 1 } : {}; grade.material.needsUpdate = true;
   ao.material.defines = { AON: quality.tier.ao || 1 }; ao.material.needsUpdate = true; ao.enabled = quality.tier.ao > 0;
-  for (const p of [new T.RenderPass(scene, camera), ao, bloom, grade, new T.OutputPass()]) composer.addPass(p);
+  const base = new T.RenderPass(scene, camera), draw = base.render; base.render = function (r, w, rd, ...a) { draw.call(this, r, w, rd, ...a); paint.grabDepth(r, rd.depthTexture); };
+  paint.enabled = G.save.look !== 'real'; paint.setDetail({ low: 2, medium: 4, high: 4 }[quality.name]);
+  for (const p of [base, ao, bloom, grade, new T.OutputPass(), paint]) composer.addPass(p);
   resize();
 }
 export function resize() {

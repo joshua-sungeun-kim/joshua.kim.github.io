@@ -66,3 +66,19 @@ label{display:grid;grid-template-columns:112px 1fr;align-items:center;min-height
 @media(prefers-reduced-motion:reduce){#chap.on{animation-timing-function:step-end}#vit.danger .hp{animation:none}}
 
 #credits ul{list-style:none;margin:0 0 14px;padding:0;text-align:left}#credits a{color:inherit;text-underline-offset:3px}
+
+/* 수금, 은사, 두루마리 */
+#harp{display:none;z-index:3;touch-action:none}#harp.on{display:block}
+#pick{background:radial-gradient(circle,#1a0f0799,#140c07ec)}.wide{width:min(980px,100%);margin:auto;text-align:center}#pick p{font-size:18px;color:#f2dfb8}
+#pickL{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px}#pickL.one{grid-template-columns:auto;justify-content:center}
+#pickL button{display:grid;align-content:start;gap:10px;min-height:210px;padding:26px 22px;text-align:center;background:#2a1b10e6;box-shadow:inset 0 0 0 1px #ffcf7a66}#pickL i{font-style:normal;font-size:15px;color:var(--gold)}#pickL b{font:400 29px/1.2 var(--t)}#pickL span{font-size:16px;line-height:1.6;color:#f2dfb8}
+#pickL.one button{min-height:0;padding:14px 40px;background:var(--gold);color:var(--deep)}#pickL.one b{font:700 20px/1.3 var(--b)}#pickL.one span:empty{display:none}
+#pickL button:hover,#pickL button:focus-visible{background:#4a2f18;box-shadow:inset 0 0 0 2px var(--gold)}#pickL.one button:hover,#pickL.one button:focus-visible{background:#ffe2ac}
+#pickS{white-space:pre-line}#scrollL p{margin:0 0 10px;font-size:17px}#scrollL .none{color:#b39c78}
+@media(max-width:640px){#pickL{grid-template-columns:1fr;gap:10px;margin-top:18px}#pickL button{min-height:0;padding:14px 18px;gap:4px}#pickL b{font-size:23px}}
+@media(max-height:480px){#pickL{margin-top:12px}#pickL button{min-height:0;padding:12px;gap:4px}#pickL b{font-size:21px}#pickL span{font-size:14px}}
+#tip em{font-style:normal;font-weight:700;color:var(--gold)}
+#toast{padding:9px 24px;background:#1a120bb8;border-radius:6px;font-size:21px}
+#goal::before{content:"";position:absolute;inset:-60px -120px -46px -60px;z-index:-1;background:radial-gradient(closest-side,#1a120ba8,#1a120b00)}
+body[data-mode=choose] :is(#cap,#toast,#tip,#goal){visibility:hidden}
+@media(max-height:480px) and (min-width:600px){#pause .panel{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}#pause h2{grid-column:1/-1}}

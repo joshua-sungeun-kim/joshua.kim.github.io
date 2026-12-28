@@ -49,6 +49,12 @@ function pad(dt) {
   for (const [i, ks] of [[0, ['dodge', 'skip']], [2, ['melee']], [1, ['act']], [3, ['praise']], [11, ['lock']], [9, ['pause']]]) { if (b(i) && !was[i]) ks.forEach(press); was[i] = b(i); }
   return { x: dz(p.axes[0]), y: dz(p.axes[1]), aim: b(7), run: b(5) || b(6) };
 }
+// 메뉴를 게임패드로 고르기
+const mw = {}; export function padMenu() {
+  const scr = document.querySelector('.screen.on'); let p = null; try { p = navigator.getGamepads?.()?.[0]; } catch { /* 막힌 환경 */ } if (!p || !scr) return; const on = i => { const d = i < 0 ? (i === -1 ? p.axes[1] < -.6 : p.axes[1] > .6) : !!p.buttons[i]?.pressed, n = d && !mw[i]; mw[i] = d; return n; }, up = on(12) | on(-1), dn = on(13) | on(-2), lf = on(14), rt = on(15), ok = on(0), no = on(1);
+  const L = [...scr.querySelectorAll('button:not([disabled]):not([hidden]),input,select')], c = document.activeElement, i = L.indexOf(c); if (up || dn) L[(i + (dn ? 1 : -1) + L.length) % L.length]?.focus(); if (lf || rt) { if (c?.type === 'range') { rt ? c.stepUp() : c.stepDown(); c.dispatchEvent(new Event('input')); } else if (c?.tagName === 'SELECT') { c.selectedIndex = clamp(c.selectedIndex + (rt ? 1 : -1), 0, c.options.length - 1); c.dispatchEvent(new Event('input')); } else L[(i + (rt ? 1 : -1) + L.length) % L.length]?.focus(); }
+  if (ok && c?.tagName === 'BUTTON') { c.click(); was[0] = true; } if (no) scr.querySelector('.back')?.click();
+}
 export function pollInput(dt) {
   let gp = null; try { gp = pad(dt); } catch { /* 게임패드 접근이 막힌 환경 */ }
   let x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x + (gp?.x || 0), z = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - stick.y - (gp?.y || 0); const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }

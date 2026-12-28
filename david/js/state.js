@@ -31,7 +31,7 @@ export const G = {
   enemies: [], sheep: [], stones: [], updaters: [], obstacles: [],
   marker: null, prompt: null, checkpoint: V(), checkYaw: Math.PI,
   stats: { time: 0, hits: 0, throws: 0, falls: 0 },
-  save: Object.assign({ unlocked: 1, music: .7, sfx: .8, sens: 1, quality: 'auto', level: 'normal' }, saved),
+  save: Object.assign({ unlocked: 1, music: .7, sfx: .8, sens: 1, quality: 'auto', look: 'paint', stage: 0, skills: [], verses: [], level: 'normal' }, saved),
 };
 export const persist = () => { try { localStorage.setItem('david.save', JSON.stringify(G.save)); } catch { /* 저장소를 쓸 수 없는 환경 */ } };
 

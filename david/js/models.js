@@ -57,7 +57,7 @@ export function humanoid(kind) {
 }
 
 /* 네발짐승 */
-const BEASTS = { sheep: { m: 'b_sheep', s: 1, hs: .8, r: [.4, .2] }, lamb: { m: 'b_sheep', s: .56, hs: .5, r: [.3, .15] }, wolf: { m: 'b_wolf', s: 1, hs: 1, r: [.46, .28], eye: [.052, .035, .125, .05] }, bear: { m: 'b_bear', s: 1.12, hs: 1.75, r: [.85, .46], eye: [.085, -.02, .2, .06] }, lion: { m: 'b_lion', s: 1.12, hs: 1.55, r: [.74, .45], eye: [.062, .012, .17, .06] } };
+const BEASTS = { sheep: { m: 'b_sheep', s: 1, hs: .8, r: [.4, .2] }, lamb: { m: 'b_sheep', s: .56, hs: .5, r: [.3, .15] }, wolf: { m: 'b_wolf', s: 1, hs: 1, r: [.46, .28], eye: [.052, .035, .125, .05] }, alpha: { m: 'b_wolf', s: 1.42, hs: 1, r: [.6, .36], eye: [.052, .035, .125, .075] }, bear: { m: 'b_bear', s: 1.12, hs: 1.75, r: [.85, .46], eye: [.085, -.02, .2, .06] }, lion: { m: 'b_lion', s: 1.12, hs: 1.55, r: [.74, .45], eye: [.062, .012, .17, .06] } };
 let spark; const sparkTex = () => { if (spark) return spark; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#ffb84a'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return spark = new T.CanvasTexture(c); };
 // 다리를 크게 뻗어도 배 가죽이 딸려 가지 않게, 몸통 가운데의 다리 가중치를 몸통으로 옮긴다
 const mended = new WeakSet(), pv = new T.Vector3(), step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
@@ -75,7 +75,7 @@ function mendLegs(o, b) {
 }
 export function beast(kind) {
   const c = BEASTS[kind], root = new T.Group(), sk = T.cloneSkinned(A.mdl[c.m]), n = k => sk.getObjectByName(k); root.add(sk); root.scale.setScalar(c.s);
-  sk.traverse(o => { if (o.isMesh) { o.castShadow = o.material.name !== 'eye'; o.receiveShadow = true; o.frustumCulled = false; surface(o.material); if (kind === 'lion' && o.material.name === 'body') o.material.color.setRGB(1.3, .92, .58); } }); // 사자는 갈기의 회색기를 걷어낸다
+  sk.traverse(o => { if (o.isMesh) { o.castShadow = o.material.name !== 'eye'; o.receiveShadow = true; o.frustumCulled = false; surface(o.material); if (kind === 'alpha' && !/eye/.test(o.material.name)) { o.material = o.material.clone(); surface(o.material); o.material.color.setRGB(.17, .155, .165); } if (kind === 'lion' && o.material.name === 'body') o.material.color.setRGB(1.3, .92, .58); } }); // 사자는 갈기의 회색기를 걷어낸다
   const b = { root, body: n('body'), neck: n('neck'), head: n('head'), jaw: n('jaw'), tail: n('tail'), legs: [0, 1, 2, 3].map(i => ({ u: n('u' + i), l: n('l' + i) })), eyes: [], kind, hs: c.hs, r: c.r }; b.base = b.body.position.y; sk.traverse(o => o.isSkinnedMesh && mendLegs(o, b));
   if (c.eye) for (const s of [-1, 1]) { const g = bone(b.head, s * c.eye[0], c.eye[1], c.eye[2]), e = new T.Sprite(new T.SpriteMaterial({ map: sparkTex(), color: 0xffa030, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: .8 })); e.scale.setScalar(c.eye[3]); g.add(e); b.eyes.push(g); } // 어둠 속에서 번뜩이는 눈. 공격 직전에 커진다
   return b;

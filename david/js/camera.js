@@ -21,7 +21,7 @@ export function updateCamera(dt, real) {
   else if (G.mode === 'end') { const t = G.time * .03; camera.position.set(Math.sin(t) * 26, 15, 34 + Math.cos(t) * 8); camera.lookAt(look.set(-6, 5, -20)); camera.fov = 46; }
   else if (shotNow) {
     const s = shotNow; s.t += real; const t = ease(clamp(s.t / s.dur)); G.shotT = s.t / s.dur; a.copy(val(s.from)); if (s.to) a.lerp(b.copy(val(s.to)), t); a.y = Math.max(a.y, ground(a.x, a.z) + .3); camera.position.copy(a); look.copy(val(s.look)); if (s.look2) look.lerp(b.copy(val(s.look2)), t); camera.lookAt(look); camera.fov = s.fov2 ? lerp(s.fov, s.fov2, t) : s.fov;
-    if (s.t >= s.dur || (s.t > .35 && pressed('skip'))) { const d = s.done; s.done = () => {}; if (!s.ended) { s.ended = true; if (s.t < s.dur) ui.hush(); d(); } }
+    if (s.t >= s.dur || (s.t > .35 && !s.lock && pressed('skip'))) { const d = s.done; s.done = () => {}; if (!s.ended) { s.ended = true; if (s.t < s.dur) ui.hush(); d(); } }
   } else {
     if (G.mode === 'play') { if (P.lock) { const l = P.lock, y = Math.atan2(l.pos.x - P.pos.x, l.pos.z - P.pos.z); C.yaw = dampAngle(C.yaw, y, 7, real); C.pitch = damp(C.pitch, .16, 5, real); I.lx *= .25; } const k = P.aiming ? .62 : 1; C.yaw -= I.lx * k; C.pitch = clamp(C.pitch + I.ly * k, -.55, 1.05); }
     const aim = P.aiming, big = G.boss && G.enemies.length; C.dist = damp(C.dist, aim ? 2.9 : big ? 6.8 : 5.2, 9, real); C.side = damp(C.side, aim ? .72 : .38, 9, real); C.fov = damp(C.fov, aim ? 44 - P.charge * 5 : 55 + clamp((P.sp - 5) / 3) * 7, 8, real);

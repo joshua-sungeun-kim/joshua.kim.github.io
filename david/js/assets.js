@@ -41,7 +41,7 @@ const SCALE = { morning: 2.4167, dusk: 16.75, night: 3.4688, elah: 15.75, glory:
 const M = (...a) => a.map(n => 'mdl:' + n);
 const SETS = {
   0: ['ground', 'anim:human', 'blades', 'sky:morning', ...M('david', 'gear', 'b_sheep', 'olive', 'olive2', 'oak', 'bush', 'cyp', 'broom', 'rockA', 'rockB', 'rockC', 'rockD', 'stones')],
-  1: ['sky:dusk', ...M('b_wolf')],
+  1: ['sky:dusk', 'sky:night', ...M('b_wolf')],
   2: ['sky:night', 'sky:dusk', 'sky:glory', ...M('b_wolf', 'b_bear', 'b_lion')],
   3: ['sky:elah', 'sky:glory', ...M('goliath', 'c_isr0', 'c_isr1', 'c_phi0', 'c_phi1')],
 };

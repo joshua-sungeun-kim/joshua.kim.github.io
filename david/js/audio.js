@@ -48,6 +48,7 @@ const MOODS = {
   night: { bpm: 56, chords: [[38, 50, 57], [38, 50, 58], [36, 51, 55], [38, 50, 57]], bar(c, t, st, s, n) { if (!s) { I.pad(c[0], t, st * 7, .055, 260); I.pad(c[2], t, st * 6, .014, 420); if (n % 2) I.choir(c[1] + 12, t, st * 6, .012); } if (Math.random() < .2) I.harp([62, 63, 65, 69, 70, 74][Math.random() * 6 | 0], t, .16); if (s === 0 && n % 2 === 0) I.drum(t, .16, 48); } },
   battle: { bpm: 208, chords: [[38], [38], [39], [38], [38], [43], [39], [38]], bar(c, t, st, s, n) { I.low(c[0] + (s === 3 ? 12 : s === 5 ? 7 : 0), t, st * .85, s % 3 ? .1 : .17); if (s === 0) I.drum(t, .6, 80); if (s === 3 || (s === 5 && n % 2)) I.drum(t, .36, 120); if (s % 3) I.tek(t, .1); m(WAR, n * 6 + s, st, t, (a, d) => n % 16 > 7 && I.horn(a, t, d * st * .95, .06)); } },
   boss: { bpm: 216, chords: [[38], [38], [39], [39], [36], [36], [39], [38]], bar(c, t, st, s, n) { I.low(c[0] + [0, 0, 12, 0, 13, 7][s], t, st * .85, s % 3 ? .13 : .2); if (s === 0 || s === 3) I.drum(t, .78, s ? 100 : 66); if (s === 2 || s === 5) I.drum(t, .28, 150); I.tek(t, s % 2 ? .06 : .13); if (!s && n % 2 === 0) { I.choir(c[0] + 24, t, st * 11, .032); I.choir(c[0] + 31, t, st * 11, .022); } m(WAR, n * 6 + s, st, t, (a, d) => { I.horn(a, t, d * st, .085); I.horn(a - 12, t, d * st, .06); }); } },
+  hush: { bpm: 60, chords: [[38]], bar() {} },
   tense: { bpm: 60, chords: [[38, 50]], bar(c, t, st, s) { if (!s) { I.pad(c[0], t, st * 6, .07, 220); I.pad(c[0] + 1, t, st * 6, .012, 500); } if (s === 0 || s === 1) I.drum(t, s ? .22 : .36, 50); } },
   glory: { bpm: 88, chords: [[50, 62, 66, 69], [43, 62, 67, 71], [45, 61, 64, 69], [47, 62, 66, 71], [43, 59, 62, 67], [45, 61, 64, 69], [50, 62, 66, 69], [50, 62, 66, 69]], bar(c, t, st, s, n) { if (!s) { for (const x of c.slice(1)) { I.choir(x, t, st * 6, .026); I.pad(x, t, st * 6, .022, 1300); } I.low(c[0] - 12, t, st * 5, .1); I.drum(t, .22, 60); } I.harp(c[1 + s % 3] + (s > 2 ? 12 : 0), t, .24); m(HYMN, n * 6 + s, st, t, (a, d) => { I.horn(a - 12, t, d * st, .035); I.flute(a, t, d * st, .075); }); } },
 };
@@ -69,6 +70,9 @@ const S = {
   perfect: t => [81, 86, 93].forEach((n, i) => I.harp(n, t + i * .035, .34, sfx)),
   hit: (t, v) => { I.drum(t, .5 * v, 150, sfx); noise(t, .08, filt('bandpass', 1300, 1, env(t, .001, .5 * v, .09, sfx, .2))); }, stone: (t, v) => noise(t, .05, filt('bandpass', 2400, 4, env(t, .001, .5 * v, .06, sfx, .3))),
   clang: (t, v) => { for (const f of [523, 811, 1240, 1893, 2710]) osc('square', f * rand(.98, 1.02), t, .8, filt('bandpass', f, 14, env(t, .001, .13 * v, .7, sfx, .5))); noise(t, .04, filt('highpass', 3000, 1, env(t, .001, .25 * v, .05, sfx, .2))); },
+  glint: (t, v) => { osc('sine', 2200, t, .16, env(t, .004, .07 * v, .16, sfx, .4)); osc('sine', 3300, t, .12, env(t, .004, .04 * v, .12, sfx, .4)); },
+  parry: t => { noise(t, .05, filt('bandpass', 1500, 1.2, env(t, .001, .8, .07, sfx, .2))); I.drum(t, .8, 190, sfx); for (const f of [660, 990, 1480, 2230]) osc('triangle', f, t, .9, env(t, .001, .09, .85, sfx, .7)); },
+  unlock: t => [74, 78, 81, 86, 90].forEach((n, i) => I.harp(n, t + i * .09, .45, sfx)), miss: t => I.harp(45, t, .16, sfx),
   jar: (t, v) => { for (let i = 0; i < 6; i++) { const u = t + rand(.12); osc('triangle', rand(900, 2600), u, .1, env(u, .001, .11 * v, .12, sfx, .2)); } noise(t, .1, filt('bandpass', 1800, 1, env(t, .001, .4 * v, .13, sfx, .2))); },
   swing: t => { const f = filt('bandpass', 500, 1.5, env(t, .03, .28, .16, sfx, .1)); f.frequency.linearRampToValueAtTime(1300, t + .1); noise(t, .2, f); }, dodge: t => noise(t, .2, filt('bandpass', 700, .7, env(t, .03, .24, .2, sfx, .1))),
   hurt: t => { I.drum(t, .7, 70, sfx); voice(t, 190, 120, .22, .4, [[600, 5, 1], [1100, 6, .6]]); }, slow: t => { const o = osc('sine', 330, t, .8, env(t, .02, .15, .8, sfx, .7)); o.frequency.exponentialRampToValueAtTime(82, t + .7); },
@@ -82,3 +86,7 @@ const S = {
 };
 export const audioNames = { moods: Object.keys(MOODS), sounds: Object.keys(S) };
 export function play(name, at) { if (!ctx || ctx.state !== 'running') return; const v = vol(at); if (v > .02) S[name](ctx.currentTime + .005, v); }
+
+// 수금 연주 놀이에서 직접 뜯는 소리
+export function pluck(m, v = .6) { if (ctx?.state === 'running') I.harp(m, ctx.currentTime + .002, v, sfx); }
+export function chord(root, secs) { if (ctx?.state !== 'running') return; const t = ctx.currentTime + .002; I.harp(root, t, .34); for (const x of [root + 12, root + 19]) I.pad(x, t, secs, .022, 650); }
