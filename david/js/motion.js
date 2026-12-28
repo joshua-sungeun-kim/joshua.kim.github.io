@@ -23,7 +23,9 @@ function sample(c, t, out, hip, mirror) { // t는 0~1. 반복 클립은 끝에�
 const between = (a, b, o) => o.setFromUnitVectors(v4.copy(a).normalize(), v5.copy(b).normalize());
 export const dirOf = (yaw, pitch, o = V()) => o.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); // 좌우각(왼쪽 +)과 올려본각
 
+const FIST = { L: V(-.025, -.09, 0), R: V(.025, -.09, 0) };
 export class Rig {
+  fist(side, pos, yaw, o) { const i = side === 'L' ? 5 : 8; return o.copy(FIST[side]).applyQuaternion(this.W[i]).add(this.P[i]).multiplyScalar(this.scale).applyAxisAngle(Y, yaw).add(pos); } // 주먹의 월드 위치
   constructor(B, o = {}) {
     this.B = B; this.scale = o.scale || 1; this.gait = o.gait || [['walk', 0], ['jog', 2.6], ['run', 5.2]]; this.stretch = o.stretch || 1; this.idle = o.idle || .25; this.rest = NAMES.map(n => B[n].position.clone()); this.k = B.base / .942; this.leg = -this.rest[10].y - this.rest[11].y;
     this.cur = quats(); this.tmp = quats(); this.W = quats(); this.P = NAMES.map(() => V()); this.hip = V(); this.th = V(); this.last = quats(); this.lastHip = V(0, B.base, 0); this.off = quats(); this.offHip = V(); this.offT = 0; this.offD = .2; this.ov = NAMES.map(() => ({ q: new T.Quaternion(), w: 0 }));
@@ -85,9 +87,9 @@ export class Rig {
   hands(dt, o) { // 쥔 물건을 몸 기준 방향으로 겨눈다. 주먹은 자루 쪽으로 돌아가고, 두 손으로 쥐면 다른 손이 자루를 찾아간다
     this.gw = damp(this.gw || 0, o.grip ? 1 : 0, 9, dt); if (o.grip) this.grip = o.grip; if (this.gw > .02 && this.grip) for (const j of [3, 6]) this.ik(j, v2.set(...this.grip[j === 3 ? 0 : 1]).applyQuaternion(this.W[1]).add(this.P[1]).clone(), V(j === 3 ? .8 : -.8, -.8, -.2), this.gw); // 악기처럼 몸에 붙은 물건에 손을 댄다
     for (const h of o.hold || []) {
-      const i = h.side === 'L' ? 5 : 8, g = h.prop; let st = this.props.get(g); if (!st) this.props.set(g, st = { d: h.dir.clone(), w: 0 }); if (this.fresh) st.d.copy(h.dir); if (h.fast) st.d.copy(h.dir); else { between(st.d, h.dir, q1); q2.copy(I4).slerp(q1, 1 - Math.exp(-(h.k || 12) * dt)); st.d.applyQuaternion(q2).normalize(); }
+      const i = h.side === 'L' ? 5 : 8, g = h.prop; let st = this.props.get(g); if (!st) this.props.set(g, st = { d: h.dir.clone(), w: 0, at: g.position.clone(), slide: 0 }); if (this.fresh) st.d.copy(h.dir); if (h.fast) st.d.copy(h.dir); else { between(st.d, h.dir, q1); q2.copy(I4).slerp(q1, 1 - Math.exp(-(h.k || 12) * dt)); st.d.applyQuaternion(q2).normalize(); }
       v1.copy(Z).applyQuaternion(this.W[i]); between(v1, st.d, q1); const a = 2 * Math.acos(clamp(Math.abs(q1.w))), lim = h.wrist ?? 1.1; q2.copy(I4).slerp(q1, a > lim ? lim / a : 1); this.setWorld(i, q2.multiply(this.W[i]).clone());
-      q1.setFromUnitVectors(Y, st.d); g.quaternion.copy(qi.copy(this.W[i]).invert().multiply(q1)); st.w = damp(st.w, h.both ? 1 : 0, 18, dt);
+      q1.setFromUnitVectors(Y, st.d); g.quaternion.copy(qi.copy(this.W[i]).invert().multiply(q1)); st.slide = damp(st.slide, h.slide || 0, 8, dt); g.position.copy(st.at).addScaledVector(v2.copy(Y).applyQuaternion(g.quaternion), st.slide); st.w = damp(st.w, h.both ? 1 : 0, 18, dt);
       if (st.w > .02) { const j = i === 5 ? 6 : 3; v2.copy(g.position).applyQuaternion(this.W[i]).add(this.P[i]).addScaledVector(st.d, h.both || .3); v3.set(j === 6 ? .025 : -.025, -.09, 0).applyQuaternion(this.W[j + 2]); this.ik(j, v2.sub(v3).clone(), V(j === 6 ? -.6 : .6, -.7, -.3), st.w); v1.copy(Z).applyQuaternion(this.W[j + 2]); between(v1, st.d, q1); q2.copy(I4).slerp(q1, .8 * st.w); this.setWorld(j + 2, q2.multiply(this.W[j + 2]).clone()); }
     }
   }

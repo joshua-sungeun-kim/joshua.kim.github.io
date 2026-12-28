@@ -51,7 +51,7 @@ export function humanoid(kind) {
   for (const n of HUMAN) { B[n] = sk.getObjectByName(n); B[n].rotation.set(0, 0, 0); }
   for (const [s, k] of [['L', -1], ['R', 1]]) { B['fa' + s].rotation.z = 1.2 * k; B['fb' + s].rotation.z = 1.35 * k; B['th' + s].rotation.z = .45 * k; }
   B.base = B.hips.position.y; const gear = (name, p, x, y, z) => { const g = prop('gear', '^' + name + '$'); g.traverse(o => o.material && surface(o.material)); g.position.set(x, y, z); p.add(g); return g; };
-  if (kind === 'david') { B.staff = gear('staff', B.handL, -.028, -.088, .0); B.sling = gear('sling', B.handR, .025, -.09, 0); }
+  if (kind === 'david') { B.staff = gear('staff', B.handL, -.028, -.088, .0); }
   else { B.helm = gear('helm', B.head, 0, .022, 0); B.shield = gear('shield', B.foreL, .09, -.15, .05); B.shield.rotation.x = Math.PI / 2; B.spear = gear('spear', B.handR, .03, -.09, 0); B.sword = gear('sword', B.handR, .03, -.09, 0); B.sword.visible = false; B.hairTop = sk.getObjectByName('hairTop'); }
   return B;
 }

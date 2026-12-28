@@ -5,6 +5,7 @@ import { ground, onGround, collide } from './world.js';
 import { humanoid, beast, MAT, mesh, part, surface } from './models.js';
 import { Rig, animBeast, dirOf } from './motion.js';
 import { prop } from './assets.js';
+import { Sling, stoneMesh, flyStone } from './sling.js';
 import { play } from './audio.js';
 import { I, pressed } from './input.js';
 import { ui } from './ui.js';
@@ -17,14 +18,13 @@ const flat = (a, b) => V(b.x - a.x, 0, b.z - a.z);
 const yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 
 /* ---------- 투석 ---------- */
-const stoneGeo = new T.DodecahedronGeometry(.055, 1), stoneMat = new T.MeshStandardMaterial({ color: 0xe8dcc0, emissive: 0xffc873, emissiveIntensity: .7 });
-function throwStone(from, vel, dmg, perfect) { const m = new T.Mesh(stoneGeo, stoneMat); m.position.copy(from); G.level.add(m); G.stones.push({ m, p: from.clone(), v: vel, t: 0, dmg, perfect }); }
+function throwStone(from, vel, dmg, perfect) { const m = stoneMesh(perfect); m.position.copy(from); G.level.add(m); G.stones.push({ m, p: from.clone(), v: vel, t: 0, dmg, perfect }); }
 const seg = V(), rel = V();
 function segHit(a, b, c, r) { seg.copy(b).sub(a); const l = seg.lengthSq(), t = l ? clamp(rel.copy(c).sub(a).dot(seg) / l) : 0; return rel.copy(a).addScaledVector(seg, t).distanceTo(c) < r ? t : -1; }
 export function updateStones(dt) {
   for (const s of [...G.stones]) {
-    s.t += dt; const a = s.p.clone(); s.v.y -= 9 * dt; s.p.addScaledVector(s.v, dt); s.m.position.copy(s.p);
-    if (Math.random() < .8) puff(s.p, 1, { color: s.perfect ? 0xffc860 : 0xf2e2c0, size: s.perfect ? .26 : .13, life: .28, speed: .1, up: .05, add: 1, alpha: .65, spread: .02 });
+    s.t += dt; const a = s.p.clone(); s.v.y -= 9 * dt; s.p.addScaledVector(s.v, dt); s.m.position.copy(s.p); flyStone(s.m, s.v, s.t);
+    if (Math.random() < (s.perfect ? .6 : .3)) puff(s.p, 1, { color: s.perfect ? 0xffc860 : 0xf2e2c0, size: s.perfect ? .09 : .07, life: .28, speed: .1, up: .05, add: 1, alpha: .5, spread: .05 });
     let best = null; for (const e of [...G.enemies, ...(G.targets || [])]) { if (e.gone || e.hp <= 0 || s.past?.has(e)) continue; for (const q of e.points()) { const t = segHit(a, s.p, q.p, q.r + .09); if (t >= 0 && (!best || t < best.t)) best = { t, e, q }; } }
     if (best) { best.e.hit(s.dmg, { part: best.q.part, at: s.p.clone(), from: G.player.pos, stone: true, perfect: s.perfect }); }
     if (best && s.perfect && has('pierce') && !best.e.boss && (s.past ||= new Set()).size < 2) { s.past.add(best.e); best = null; }
@@ -46,7 +46,7 @@ export function updateWaves(dt) { for (const w of [...G.waves]) { w.r += w.spd *
 export class Player {
   constructor() {
     this.B = humanoid('david'); this.rig = new Rig(this.B); this.root = this.B.root; scene.add(this.root); this.pos = this.root.position; this.vel = V(); this.max = 100;
-    this.lamp = new T.PointLight(0xffb468, 0, 15, 1.6); scene.add(this.lamp); this.harp = this.makeHarp(); this.reset();
+    this.lamp = new T.PointLight(0xffb468, 0, 15, 1.6); scene.add(this.lamp); this.harp = this.makeHarp(); this.sling = new Sling(); this.reset();
   }
   makeHarp() { const g = new T.Group(), a = new T.TorusGeometry(.17, .017, 7, 22, Math.PI); g.add(mesh([part(a, 0x9a6a30, [0, 0, 0], [0, 0, Math.PI]), part(new T.CylinderGeometry(.015, .015, .42, 7), 0x9a6a30, [0, .15, 0], [0, 0, 1.57]), part(new T.CylinderGeometry(.014, .014, .16, 7), 0x9a6a30, [.17, .07, 0]), part(new T.CylinderGeometry(.014, .014, .16, 7), 0x9a6a30, [-.17, .07, 0]), ...[-3, -2, -1, 0, 1, 2, 3].map(i => part(new T.CylinderGeometry(.0022, .0022, .28, 4), 0xf5e3b0, [i * .038, .01, 0]))])); g.visible = false; this.B.torso.add(g); g.position.set(0, .12, .3); return g; }
   reset() { Object.assign(this, { hp: this.max, stam: 100, praise: this.praise || 0, yaw: Math.PI, st: 'free', t: 0, ph: 0, sp: 0, aiming: false, charge: 0, hold: 0, inv: 0, combo: 0, comboT: 0, spin: 0, throwT: 0, target: null, smooth: this.smooth || 0, vy: 0, harpT: 0, stamWait: 0, lock: null, bufMelee: 0, bufDodge: 0 }); this.vel.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.was = 'free'; this.thrown = 0; this.rig.reset(); }
@@ -89,7 +89,7 @@ export class Player {
   release() {
     const perfect = this.isPerfect0(), c = this.charge, tgt = this.findTarget(), from = this.pos.clone().add(V(0, 1.75, 0)).addScaledVector(this.forward(), .45), spd = lerp(30, 56, c); let aim, vel = V();
     if (tgt) { aim = tgt.q.p.clone(); const t = aim.distanceTo(from) / spd; if (tgt.e.vel) aim.addScaledVector(tgt.e.vel, t * .85); aim.y += 4.5 * t * t; } else { const d = G.cam.dir; aim = G.cam.pos.clone().addScaledVector(d, 60); for (let s = 4; s < 60; s += 1.5) { const q = G.cam.pos.clone().addScaledVector(d, s); if (q.y < ground(q.x, q.z)) { aim = q; break; } } const t = aim.distanceTo(from) / spd; aim.y += 4.5 * t * t; }
-    vel.copy(aim).sub(from).setLength(spd); throwStone(from, vel, (perfect ? 38 : lerp(9, 26, c)) * (has('arm') ? 1.25 : 1), perfect); if (perfect) G.stats.perfects = (G.stats.perfects || 0) + 1; this.throwT = .3; G.stats.throws++; play('throw'); if (perfect) { play('perfect'); shake(.1); }
+    vel.copy(aim).sub(from).setLength(spd); throwStone(from, vel, (perfect ? 38 : lerp(9, 26, c)) * (has('arm') ? 1.25 : 1), perfect); if (perfect) G.stats.perfects = (G.stats.perfects || 0) + 1; this.throwT = .3; this.lastPerfect = perfect; G.stats.throws++; play('throw'); if (perfect) { play('perfect'); shake(.1); }
   }
   sing() { this.praise = 0; this.harpT = 1.25; this.inv = 1.5; this.hp = Math.min(this.max, this.hp + (has('song') ? 125 : 50)); post.grace.value = 1; play('grace'); ring(this.pos, 15, 1, 0xffd27a); puff(this.pos, 60, { color: 0xffd27a, size: .22, life: 1.8, speed: 6, up: 3.5, add: 1, alpha: 1, spread: .7 }); for (const e of G.enemies) if (!e.gone && dist2(e.pos, this.pos) < 15) e.awe?.(); }
   parry(e) { // 덮치는 순간 지팡이로 쳐내면 상대가 크게 휘청인다
@@ -105,25 +105,26 @@ export class Player {
   animate(dt, depth) {
     const B = this.B, R = this.rig, st = this.st, sp = Math.hypot(this.vel.x, this.vel.z), harp = this.harpT > 0 || !!this.play; this.sp = damp(this.sp, sp, 14, dt); this.ph = R.ph * 6.283;
     if (st !== this.was) { if (st === 'dodge') R.play('roll', { from: .12, to: .95, dur: .7, fade: .1, out: .18, free: true }); else if (st === 'down') R.play('fall', { from: .1, dur: 1.05, fade: .15, free: true, hold: true }); else if (st === 'hurt' || (this.was === 'melee' && sp > 1.5)) R.stop(.2); this.was = st; }
-    if (this.throwT > this.thrown) R.play('throw', { from: .43, to: .84, dur: .56, fade: .11, out: .3, upper: sp > .8 ? 1 : .45 }); else if (this.aiming && R.act?.c.name === 'throw') R.stop(.18); this.thrown = this.throwT;
+    if (this.throwT > this.thrown) R.play('throw', { from: .43, to: .76, dur: .46, fade: .11, out: .3, upper: sp > .8 ? 1 : .45 }); else if (this.aiming && R.act?.c.name === 'throw') R.stop(.18); this.thrown = this.throwT;
     if (R.steps && st === 'free') { play(depth > .1 ? 'splash' : 'step'); puff(this.pos, depth > .1 ? 7 : sp > 5 ? 3 : 1, depth > .1 ? { color: 0xdcecf0, size: .2, speed: 1.6, up: 2.6, grav: 9, alpha: .8 } : { size: .45, speed: .7, up: .5, alpha: .25 }); }
     const p = {}, jog = smooth(1.8, 3.2, sp), busy = !!R.act && !R.act.upper; let k = 12;
-    if (!busy) { p.armL = [-.32, 0, .16, .92 * (1 - jog)]; p.foreL = [-1.3, 0, 0, .92 * (1 - jog)]; }
+    if (!busy) { p.armL = [lerp(-.32, .06 + Math.sin(this.ph) * .2, jog), 0, lerp(.16, .34, jog), lerp(.92, .8, jog)]; p.foreL = [lerp(-1.3, -.62, jog), 0, 0, lerp(.92, .8, jog)]; } // 달릴 때는 지팡이 든 팔을 벌려 몸과 망토를 비킨다
     if (st === 'down' && this.t > .5) { k = 6; p.armL = [-.25, 0, .7]; p.foreL = [-.35, 0, 0]; p.armR = [-.2, 0, -.6]; p.foreR = [-.4, 0, 0]; }
-    if (this.aiming) { k = 15; Object.assign(p, { torso: [-.06, -.55, 0, .85], armR: [-2.75 + Math.cos(this.spin) * .07, 0, -.35 + Math.sin(this.spin) * .07], foreR: [-.35 + Math.sin(this.spin) * .16, 0, Math.cos(this.spin) * .16], handR: [0, 0, 0], armL: [-1.25, .35, .1], foreL: [-.3, 0, 0] }); }
+    if (this.aiming) { k = 15; Object.assign(p, { torso: [-.06, -.55, 0, .85], armR: [-2.45 + Math.cos(this.spin) * .08, 0, -.62 + Math.sin(this.spin) * .08], foreR: [-.75 + Math.sin(this.spin) * .15, 0, .25 + Math.cos(this.spin) * .15], handR: [0, 0, 0], armL: [-.75, 0, .42], foreL: [-.35, 0, 0] }); }
     if (harp) { const t = G.time, a = Math.sin(t * 2.1), f = Math.sin(t * 6.3) * (.5 + .5 * Math.sin(t * .9)); Object.assign(p, { armL: [-.75, .4, .1], foreL: [-1.3 + a * .03, 0, 0], armR: [-.9 + a * .06, -.3, 0], foreR: [-1.2 + f * .09, a * .08, 0], handR: [f * .16, 0, a * .1], head: [.25 + a * .03, .15 + Math.sin(t * .6) * .08, Math.sin(t * 1.05) * .05] }); }
     if (this.custom) Object.assign(p, this.custom);
     if (this.carry) Object.assign(p, { armL: [-.75, 0, .42], foreL: [-2.15, 0, -.35], armR: [-.75, 0, -.42], foreR: [-2.15, 0, .35] });
     // 시선: 겨눈 적이나 가까운 적, 없으면 카메라가 보는 쪽
     const gs = Math.sin(G.time * 5.2) * (.6 + .4 * Math.sin(G.time * 1.3)), grip = harp ? [[.2, .2, .27], [-.02 + gs * .07, .2 + Math.cos(G.time * 5.2) * .02, .41]] : null; let look = [0, 0]; if (G.mode === 'play' && st === 'free' && !harp) { const e = this.lock || this.nearest(13); let y = angleTo(this.yaw, e ? yawTo(this.pos, e.pos) : G.cam.yaw); if (Math.abs(y) > 2.1) y = 0; look = this.aiming ? [.5 + y * .5, -G.cam.pitch * .6] : [y * (e ? .9 : .6), e ? .05 : -G.cam.pitch * .35]; } else if (this.custom) look = [.5, .05];
     // 지팡이: 서 있을 때는 세우고, 달릴 때는 앞으로 눕히고, 휘두를 때는 궤적을 따라간다
-    const hold = []; if (!harp && !this.carry) { const S = SWING[this.combo]; if (st === 'melee') { const [y, x] = S.path(this.t); hold.push({ side: 'L', prop: B.staff, dir: dirOf(y, x, aimD), k: 40, both: S.both, wrist: 1.5 }); } else if (st === 'down') hold.push({ side: 'L', prop: B.staff, dir: dirOf(1.1, 0, aimD), k: 5 }); else hold.push({ side: 'L', prop: B.staff, dir: this.aiming ? dirOf(.9, .55, aimD) : dirOf(.05, lerp(1.5, .18, jog), aimD), k: st === 'dodge' ? 5 : 10 }); }
+    const hold = []; if (!harp && !this.carry) { const S = SWING[this.combo]; if (st === 'melee') { const [y, x] = S.path(this.t); hold.push({ side: 'L', prop: B.staff, dir: dirOf(y, x, aimD), k: 40, both: S.both, wrist: 1.5 }); } else if (st === 'down') hold.push({ side: 'L', prop: B.staff, dir: dirOf(1.1, 0, aimD), k: 5 }); else hold.push({ side: 'L', prop: B.staff, dir: this.aiming ? dirOf(.7, 1.3, aimD) : dirOf(lerp(.05, -.24, jog), lerp(1.5, .16, jog), aimD), slide: jog * .16, k: st === 'dodge' ? 5 : 10 }); }
     R.update(dt, { pos: this.pos, yaw: this.yaw, vel: this.vel, ov: p, k, look, hold, grip, lean: st === 'hurt' ? .3 : 1 });
-    this.harp.visible = harp; B.staff.visible = B.sling.visible = !harp && !this.carry; const aim = this.aiming || !!this.custom; B.sling.scale.setScalar(damp(B.sling.scale.x, aim || R.act ? 1 : lerp(1, .68, jog), 9, dt)); if (this.custom) this.spin += dt * 20; if (aim) { B.sling.rotation.order = 'YXZ'; B.sling.rotation.set(1.57 + Math.sin(this.spin) * .15, this.spin, 0); this.swing = this.swingV = 0; } else { this.swingV = ((this.swingV || 0) - ((this.swing || 0) - Math.sin(this.ph) * .45 * clamp(sp / 5)) * 70 * dt) * Math.exp(-5 * dt); this.swing = (this.swing || 0) + this.swingV * dt; B.sling.quaternion.copy(R.W[8]).invert().multiply(slingQ.setFromAxisAngle(AX, clamp(this.swing, -.7, .7) + .1)); } // 손이 어디를 향하든 아래로 늘어진다
+    this.harp.visible = harp; B.staff.visible = !harp && !this.carry; const aim = this.aiming || !!this.custom; if (this.custom) this.spin += dt * 20;
+    this.sling.g.visible = B.staff.visible; this.sling.update(dt, { hand: R.fist('R', this.pos, this.yaw, handAt), yaw: this.yaw, pos: this.pos, whirl: aim, angle: this.spin, rate: this.custom ? 20 : lerp(9, 23, this.charge), charge: this.custom ? 1 : this.charge, perfect: aim ? this.isPerfect() : this.lastPerfect, thrown: this.throwT > 0, run: jog });
     B.cape.rotation.x = damp(B.cape.rotation.x, st === 'dodge' || st === 'down' ? .12 : clamp(sp / 7.8) * .55 + .04 + Math.sin(this.ph * 2) * .035 * clamp(sp / 4), 7, dt);
   }
 }
-const slingQ = new T.Quaternion(), AX = V(1), aimD = V(), key = (t, K) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])), e = u * u * (3 - 2 * u); return [lerp(a[1], b[1], e), lerp(a[2], b[2], e)]; };
+const handAt = V(), aimD = V(), key = (t, K) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])), e = u * u * (3 - 2 * u); return [lerp(a[1], b[1], e), lerp(a[2], b[2], e)]; };
 // 지팡이 3연타: 클립 구간, 맞는 시점, 지팡이 끝의 궤적 [시각, 좌우각, 올려본각]
 const SIDE = [[0, -2, .55], [.09, -1.7, .25], [.18, .1, .02], [.29, 1.35, -.05], [.5, 1.6, -.15]], SWING = [
   { clip: 'swing', from: .25, to: .68, dur: .46, hit: .16, end: .5, both: .3, path: t => key(t, SIDE) },
