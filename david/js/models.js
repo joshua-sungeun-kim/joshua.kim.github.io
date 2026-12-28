@@ -32,27 +32,27 @@ const bone = (parent, x, y, z) => { const b = new T.Group(); b.position.set(x, y
 /* 스캔 모델 재질 다듬기 */
 const oneSided = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); };
 const cut = (m, a = .42) => { m.transparent = false; m.depthWrite = true; m.alphaTest = a; m.alphaToCoverage = quality.tier.msaa > 0; m.side = T.DoubleSide; };
-const SURF = { skin: [.58, .9], eyes: [.12, 1.2], hair: [.5, .8], hair2: [.55, .8], band: [.85, .9], trim: [.88, .9], capeTrim: [.88, .9], cowl: [.95, .9], beard: [.7, .6], brow: [.8, .5], lash: [.8, .5], tunic: [.94, .9], cape: [.95, .9], leather: [.62, 1], wood: [.8, .9], clay: [.88, .9], crest: [.9, .9], metalBronze: [.34, 1.25], metalPlate: [.38, 1.2], metalScale: [.4, 1.2], metalIron: [.3, 1.2], body: [.92, .85], face: [.8, .85], eye: [.15, 1.2], furcard: [.95, .8] };
+const SURF = { skin: [.58, .9], eyes: [.12, 1.2], hair: [.5, .8], hair2: [.55, .8], band: [.85, .9], trim: [.88, .9], capeTrim: [.88, .9], cowl: [.95, .9], beard: [.7, .6], brow: [.8, .5], lash: [.8, .5], tunic: [.94, .9], cape: [.95, .9], leather: [.62, 1], wood: [.8, .9], clay: [.88, .9], crest: [.9, .9], metalBronze: [.38, 1.1], metalPlate: [.42, 1.05], metalDark: [.5, .95], fur: [.9, .7], horn: [.45, .8], metalScale: [.4, 1.2], metalIron: [.3, 1.2], body: [.92, .85], face: [.8, .85], eye: [.15, 1.2], furcard: [.95, .8] };
 const done = new WeakSet();
 function surface(m, o = {}) { // 재질은 한 번만 손본다
   if (done.has(m)) return m; done.add(m); const s = SURF[m.name]; if (s) { m.roughness = s[0]; m.envMapIntensity = s[1]; } m.metalness = m.name.startsWith('metal') ? 1 : 0;
   if (m.transparent || m.alphaTest > 0) cut(m); if (o.patch) fx(m, o.patch); else fx(m, rim); return m;
 }
 // 다윗의 겉옷: 빠르게 달릴수록 뒤로 들린다
-const lift = { value: 0, rotation: { get x() { return lift.value; }, set x(v) { lift.value = v; }, y: 0, z: 0 } };
-const capeFx = trim => sh => { rim(sh); sh.uniforms.uLift = lift; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind,uLift;').replace('#include <skinning_vertex>', `#include <skinning_vertex>
+const mkLift = () => ({ value: 0, rotation: { get x() { return lift.value; }, set x(v) { lift.value = v; }, y: 0, z: 0 } }), lift = mkLift();
+const capeFx = (trim, lift) => sh => { rim(sh); sh.uniforms.uLift = lift; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind,uLift;').replace('#include <skinning_vertex>', `#include <skinning_vertex>
   { vec2 cu=${trim ? 'vec2(uv.x*.8,.74+uv.y*.26)' : 'uv'}; float cd=clamp((cu.y+2.5)/3.5,0.,1.); cd*=cd; transformed.z-=cd*(uLift*1.05+.03+(sin(uTime*5.2+cu.y*2.2)*.05+sin(uTime*2.3+cu.x*1.9)*.045)*(.35+uLift)); transformed.y+=cd*uLift*.4; }`); };
 
 const HUMAN = ['hips', 'torso', 'head', 'armL', 'foreL', 'handL', 'faL', 'fbL', 'thL', 'armR', 'foreR', 'handR', 'faR', 'fbR', 'thR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 /* 사람. 앞은 +z. 뼈의 회전이 0이면 똑바로 서서 팔을 내린 자세다 */
 export function humanoid(kind) {
-  const root = new T.Group(), sk = T.cloneSkinned(A.mdl[kind]), B = { root }; root.add(sk);
-  sk.traverse(o => { if (o.isMesh) { o.castShadow = !/lash|brow|eyes/.test(o.name); o.receiveShadow = true; o.frustumCulled = false; surface(o.material, /^cape/.test(o.material.name) ? { patch: capeFx(o.material.name !== 'cape') } : {}); } });
+  const root = new T.Group(), sk = T.cloneSkinned(A.mdl[kind]), B = { root, cape: kind === 'david' ? lift : mkLift() }; root.add(sk);
+  sk.traverse(o => { if (o.isMesh) { o.castShadow = !/lash|brow|eyes/.test(o.name); o.receiveShadow = true; o.frustumCulled = false; surface(o.material, /^cape/.test(o.material.name) ? { patch: capeFx(o.material.name !== 'cape', B.cape) } : {}); } });
   for (const n of HUMAN) { B[n] = sk.getObjectByName(n); B[n].rotation.set(0, 0, 0); }
   for (const [s, k] of [['L', -1], ['R', 1]]) { B['fa' + s].rotation.z = 1.2 * k; B['fb' + s].rotation.z = 1.35 * k; B['th' + s].rotation.z = .45 * k; }
   B.base = B.hips.position.y; const gear = (name, p, x, y, z) => { const g = prop('gear', '^' + name + '$'); g.traverse(o => o.material && surface(o.material)); g.position.set(x, y, z); p.add(g); return g; };
-  if (kind === 'david') { B.cape = lift; B.staff = gear('staff', B.handL, -.028, -.088, .0); B.sling = gear('sling', B.handR, .025, -.09, 0); }
-  else { B.helm = gear('helm', B.head, 0, .022, 0); B.shield = gear('shield', B.foreL, .09, -.15, .05); B.shield.rotation.x = Math.PI / 2; B.spear = gear('spear', B.handR, .03, -.09, 0); B.sword = gear('sword', B.handR, .03, -.09, 0); B.sword.visible = false; }
+  if (kind === 'david') { B.staff = gear('staff', B.handL, -.028, -.088, .0); B.sling = gear('sling', B.handR, .025, -.09, 0); }
+  else { B.helm = gear('helm', B.head, 0, .022, 0); B.shield = gear('shield', B.foreL, .09, -.15, .05); B.shield.rotation.x = Math.PI / 2; B.spear = gear('spear', B.handR, .03, -.09, 0); B.sword = gear('sword', B.handR, .03, -.09, 0); B.sword.visible = false; B.hairTop = sk.getObjectByName('hairTop'); }
   return B;
 }
 

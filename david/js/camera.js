@@ -1,5 +1,5 @@
 // 플레이 카메라와 컷신 카메라
-import { G, V, clamp, damp, dampAngle, lerp, noise } from './state.js';
+import { G, V, persist, clamp, damp, dampAngle, lerp, noise } from './state.js';
 import { camera, shakeAmt } from './engine.js';
 import { ground } from './world.js';
 import { I, pressed } from './input.js';
@@ -24,8 +24,10 @@ export function updateCamera(dt, real) {
     if (s.t >= s.dur || (s.t > .35 && !s.lock && pressed('skip'))) { const d = s.done; s.done = () => {}; if (!s.ended) { s.ended = true; if (s.t < s.dur) ui.hush(); d(); } }
   } else {
     if (G.mode === 'play') { if (P.lock) { const l = P.lock, y = Math.atan2(l.pos.x - P.pos.x, l.pos.z - P.pos.z); C.yaw = dampAngle(C.yaw, y, 7, real); C.pitch = damp(C.pitch, .16, 5, real); I.lx *= .25; } const k = P.aiming ? .62 : 1; C.yaw -= I.lx * k; C.pitch = clamp(C.pitch + I.ly * k, -.55, 1.05); }
-    const aim = P.aiming, big = G.boss && G.enemies.length; C.dist = damp(C.dist, aim ? 2.9 : big ? 6.8 : 5.2, 9, real); C.side = damp(C.side, aim ? .72 : .38, 9, real); C.fov = damp(C.fov, aim ? 44 - P.charge * 5 : 55 + clamp((P.sp - 5) / 3) * 7, 8, real);
-    const cp = Math.cos(C.pitch); C.dir.set(Math.sin(C.yaw) * cp, -Math.sin(C.pitch), Math.cos(C.yaw) * cp); right.set(-Math.cos(C.yaw), 0, Math.sin(C.yaw)); b.copy(P.pos); b.y += P.st === 'down' ? 1 : 1.62; if (C.snap) { C.tgt.copy(b); C.snap = false; C.dist = 5.2; } C.tgt.x = damp(C.tgt.x, b.x, 22, real); C.tgt.z = damp(C.tgt.z, b.z, 22, real); C.tgt.y = damp(C.tgt.y, b.y, 12, real);
+    // 줌은 배율로 다룬다. 싸움에 맞춘 기본 거리에 곱하고, 조준 중에는 반만 따른다
+    if (G.mode === 'play' && I.zoom) { G.save.zoom = clamp((G.save.zoom || 1) * Math.exp(I.zoom), .42, 2.2); C.zoomed = 1; } I.zoom = 0; C.zoom = damp(C.zoom || G.save.zoom || 1, G.save.zoom || 1, 12, real); const zm = C.zoom; if (C.zoomed && (C.zoomed -= real) <= 0) { C.zoomed = 0; persist(); }
+    const aim = P.aiming, big = G.boss && G.enemies.length; C.dist = damp(C.dist, aim ? 2.9 * clamp(Math.sqrt(zm), .8, 1.35) : (big ? 6.8 : 5.2) * zm, 9, real); C.side = damp(C.side, aim ? .72 : .38 * clamp(zm, .75, 1.1), 9, real); C.fov = damp(C.fov, aim ? 44 - P.charge * 5 : 55 + clamp((P.sp - 5) / 3) * 7, 8, real);
+    C.tilt = damp(C.tilt || 0, aim ? 0 : Math.max(0, zm - 1) * .17, 9, real); const pt = clamp(C.pitch + C.tilt, -.55, 1.15), cp = Math.cos(pt); C.dir.set(Math.sin(C.yaw) * cp, -Math.sin(pt), Math.cos(C.yaw) * cp); right.set(-Math.cos(C.yaw), 0, Math.sin(C.yaw)); b.copy(P.pos); b.y += P.st === 'down' ? 1 : 1.62; if (C.snap) { C.tgt.copy(b); C.snap = false; C.dist = 5.2 * zm; } C.tgt.x = damp(C.tgt.x, b.x, 22, real); C.tgt.z = damp(C.tgt.z, b.z, 22, real); C.tgt.y = damp(C.tgt.y, b.y, 12, real);
     a.copy(C.tgt).addScaledVector(right, C.side); let d = C.dist; for (let s = .6; s <= C.dist; s += .3) { const x = a.x - C.dir.x * s, y = a.y - C.dir.y * s, z = a.z - C.dir.z * s; if (y < Math.max(ground(x, z), ground(x + right.x * .5, z + right.z * .5), ground(x - right.x * .5, z - right.z * .5)) + .3) { d = Math.max(.9, s - .3); break; } }
     C.pos.copy(a).addScaledVector(C.dir, -d); C.pos.y = Math.max(C.pos.y, ground(C.pos.x, C.pos.z) + .28); camera.position.copy(C.pos); camera.lookAt(a.copy(C.pos).add(C.dir)); camera.fov = C.fov;
   }

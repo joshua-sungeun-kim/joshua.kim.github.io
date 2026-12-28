@@ -69,6 +69,8 @@ python3 -m http.server 8000
 - `js/story.js` 장 시작과 2·3장 진행, `js/actors.js` 전투와 AI, `js/world.js` 지형과 소품, `js/models.js` 캐릭터 조립과 재질, `js/motion.js` 움직임(사람은 모션캡처 클립 혼합과 발 IK, 짐승은 보행 IK), `js/assets.js` 파일 로딩(장별 목록은 `SETS`), `js/engine.js` 렌더링, `js/audio.js` 음악과 효과음
 - `assets/mdl` 모델은 meshopt로 압축한 glTF JSON과 webp 텍스처입니다. `.glb`는 아티팩트에서 막히므로 쓰지 마세요. 군중 병사(`c_*`) 노멀맵의 파란 채널은 금속도입니다
 - 다윗(`david.json`) 망토 자락의 단은 `capeTrim` 머티리얼이고 `cape`와 같은 바람 셰이더를 받습니다. 둘 중 하나만 고치면 단이 망토에서 떨어집니다
+- 골리앗(`goliath.json`)의 `hairTop` 메시는 투구에 가려지는 머리카락입니다. 투구가 벗겨질 때만 보입니다. 투구 크기는 이 머리에 맞춰져 있으니 `gear.json`과 함께 바꾸세요
+- 줌은 `js/input.js`가 휠, `+`/`-`, 두 손가락, 십자키 입력을 `I.zoom`에 모으고 `js/camera.js`가 배율(.42~2.2)로 바꿔 `G.save.zoom`에 저장합니다
 - `assets/anim/human.json`은 뼈 15개의 회전(int16 쿼터니언, base64)과 골반 위치를 담은 클립 모음입니다. 걷기 계열은 왼발이 가장 앞에 있을 때 시작하므로 서로 위상을 맞춰 섞을 수 있습니다
 - 동물 모델은 CC BY 4.0이라 출처 표기가 필요합니다. 에셋을 바꾸면 `CREDITS.md`와 게임의 출처 화면을 함께 고치세요
 - `vendor/three.min.js`는 three.js 0.187.0과 후처리 패스를 묶은 파일입니다
