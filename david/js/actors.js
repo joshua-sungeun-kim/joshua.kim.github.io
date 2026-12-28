@@ -2,7 +2,8 @@
 import { T, G, V, clamp, lerp, damp, dampAngle, angleTo, rand, dist2, smooth } from './state.js';
 import { U, puff, ring, shake, post, scene } from './engine.js';
 import { ground, onGround, collide } from './world.js';
-import { humanoid, beast, pose, walkPose, animBeast, MAT, mesh, part } from './models.js';
+import { humanoid, beast, pose, walkPose, animBeast, MAT, mesh, part, surface } from './models.js';
+import { prop } from './assets.js';
 import { play } from './audio.js';
 import { I, pressed } from './input.js';
 import { ui } from './ui.js';
@@ -28,7 +29,7 @@ export function updateStones(dt) {
   }
 }
 export class Jar {
-  constructor(x, z) { this.hp = 1; this.g = new T.Group(); this.g.position.copy(onGround(x, z)); this.pot = mesh([part(new T.LatheGeometry([[.001, 0], [.13, .01], [.24, .22], [.2, .42], [.1, .52], [.14, .6], [.11, .6]].map(p => new T.Vector2(...p)), 18), 0xa85f38), part(new T.TorusGeometry(.215, .012, 5, 24), 0x5e2f1c, [0, .3, 0], [1.57, 0, 0])], MAT.clothD); this.pot.position.y = .82; this.g.add(mesh([part(new T.DodecahedronGeometry(.62, 1), 0x8f8069, [0, .3, 0], [.3, .5, 0], [1, .9, 1])], MAT.cloth), this.pot); G.level.add(this.g); this.pos = this.g.position; G.obstacles.push({ x, z, r: .6 }); }
+  constructor(x, z) { this.hp = 1; this.g = new T.Group(); this.g.position.copy(onGround(x, z)); this.pot = prop('gear', '^jar$'); this.pot.traverse(o => o.material && surface(o.material)); this.pot.scale.setScalar(1.05); const rock = prop('rockC', '_near$'); rock.traverse(o => o.material && surface(o.material)); rock.scale.set(1.25, 1.75, 1.6); rock.position.y = -.08; this.pot.position.y = .76; this.g.add(rock, this.pot); G.level.add(this.g); this.pos = this.g.position; G.obstacles.push({ x, z, r: .6 }); }
   points() { const p = this.pos.clone(); p.y += 1.12; return [{ p, r: .38, part: 'body' }]; }
   hit(d, o) { this.hp = 0; this.gone = true; this.g.remove(this.pot); play('jar', this.pos); puff(o.at, 16, { color: 0xb06a40, size: .22, speed: 3.4, up: 3, grav: 9, alpha: 1 }); }
 }
@@ -74,7 +75,7 @@ export class Player {
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; collide(this.pos); this.pos.y = damp(this.pos.y, ground(this.pos.x, this.pos.z), 22, dt); this.root.rotation.y = this.yaw; U.uPlayer.value.copy(this.pos);
     this.target = this.aiming ? this.findTarget() : null; this.animate(dt, depth);
     if (this.lock && (this.lock.gone || this.lock.hp <= 0 || dist2(this.lock.pos, this.pos) > 34)) this.lock = null;
-    const L = G.chapter === 2 && !this.carry ? 15 + Math.sin(G.time * 11) * 1.6 + Math.sin(G.time * 23) : 0; this.lamp.intensity = L; this.lamp.position.set(this.pos.x + Math.sin(this.yaw + .8) * .8, this.pos.y + 1.9, this.pos.z + Math.cos(this.yaw + .8) * .8);
+    const L = G.chapter === 2 && !this.carry ? 17 + Math.sin(G.time * 11) * 1.6 + Math.sin(G.time * 23) : 0; this.lamp.intensity = L; this.lamp.position.set(this.pos.x - Math.sin(G.cam.yaw - .5) * 1.5, this.pos.y + 2.5, this.pos.z - Math.cos(G.cam.yaw - .5) * 1.5); // 카메라 쪽에서 비춰 밤에도 다윗이 또렷하다
   }
   nearest(r) { let b = null; for (const e of G.enemies) if (!e.gone && e.hp > 0) { const d = dist2(e.pos, this.pos); if (d < r) { r = d; b = e; } } return b; }
   startMelee() { this.bufMelee = 0; this.st = 'melee'; this.t = 0; this.struck = false; this.aiming = false; this.hold = this.charge = 0; this.combo = this.comboT > 0 ? (this.combo + 1) % 3 : 0; const e = this.nearest(4.2); if (e) this.yaw = yawTo(this.pos, e.pos); this.vel.copy(this.forward()).multiplyScalar(e ? 5.5 : 3.5); play('swing'); }
@@ -95,10 +96,10 @@ export class Player {
     const B = this.B, sp = Math.hypot(this.vel.x, this.vel.z), b = this.ph; this.sp = damp(this.sp, sp, 14, dt); this.ph += dt * (sp > .3 ? 3.2 + sp * 1.25 : 0);
     if (Math.floor(b / Math.PI) !== Math.floor(this.ph / Math.PI) && sp > 1 && this.st === 'free') { play(depth > .1 ? 'splash' : 'step'); puff(this.pos, depth > .1 ? 7 : sp > 5 ? 3 : 1, depth > .1 ? { color: 0xdcecf0, size: .2, speed: 1.6, up: 2.6, grav: 9, alpha: .8 } : { size: .45, speed: .7, up: .5, alpha: .25 }); }
     let p, k = 16; const br = Math.sin(G.time * 1.9) * .022;
-    if (this.st === 'dodge') { const r = clamp(this.t / .4); p = { hips: [0, 0, 0], torso: [1.1, 0, 0], head: [.6, 0, 0], legL: [-1.7, 0, 0], legR: [-1.5, 0, 0], shinL: [2, 0, 0], shinR: [1.9, 0, 0], armL: [-1.2, 0, .2], armR: [-1.2, 0, -.2], foreL: [-1.6, 0, 0], foreR: [-1.6, 0, 0] }; B.hips.position.y = .62; this.root.children[0].rotation.x = r * 6.283; B.hips.rotation.x = r * 6.283; pose(B, { ...p, hips: [r * 6.283, 0, 0] }, 30, dt); B.hips.rotation.x = r * 6.283; this.rolled = true; }
+    if (this.st === 'dodge') { const r = clamp(this.t / .4); p = { hips: [0, 0, 0], torso: [1.1, 0, 0], head: [.6, 0, 0], legL: [-1.7, 0, 0], legR: [-1.5, 0, 0], shinL: [2, 0, 0], shinR: [1.9, 0, 0], armL: [-1.2, 0, .2], armR: [-1.2, 0, -.2], foreL: [-1.6, 0, 0], foreR: [-1.6, 0, 0] }; B.hips.position.y = B.base * .65; B.hips.rotation.x = r * 6.283; pose(B, { ...p, hips: [r * 6.283, 0, 0] }, 30, dt); B.hips.rotation.x = r * 6.283; this.rolled = true; }
     else {
-      if (this.rolled) { B.hips.rotation.x = 0; this.rolled = false; } B.hips.position.y = damp(B.hips.position.y, .95 - (this.st === 'down' ? .62 : 0) + Math.abs(Math.sin(this.ph)) * .035 * clamp(sp / 4), 14, dt);
-      p = sp > .4 ? walkPose(this.ph, sp / 4, this.runK || 0) : { torso: [.03 + br, 0, 0], head: [br, Math.sin(G.time * .5) * .15, 0], armL: [-.1, 0, .16], foreL: [-.35, 0, 0], armR: [br, 0, -.1], foreR: [-.18, 0, 0], legL: [0, 0, .05], legR: [0, 0, -.05] };
+      if (this.rolled) { B.hips.rotation.x = 0; this.rolled = false; } B.hips.position.y = damp(B.hips.position.y, B.base - (this.st === 'down' ? .6 : 0) + Math.abs(Math.sin(this.ph)) * .035 * clamp(sp / 4), 14, dt);
+      p = sp > .4 ? walkPose(this.ph, sp / 4, this.runK || 0) : { torso: [.03 + br, 0, 0], head: [br, Math.sin(G.time * .5) * .15, 0], armL: [-.42, 0, .22], foreL: [-1.0, 0, 0], armR: [br, 0, -.13], foreR: [-.2, 0, 0], legL: [0, 0, .05], legR: [0, 0, -.05] };
       if (this.aiming) Object.assign(p, { torso: [-.06, -.55, 0], head: [.05, .5, 0], armR: [-2.75, 0, -.35], foreR: [-.35 + Math.sin(this.spin) * .16, 0, Math.cos(this.spin) * .16], armL: [-1.25, .35, .1], foreL: [-.15, 0, 0] });
       if (this.throwT > 0) { k = 30; Object.assign(p, { torso: [.34, .6, 0], head: [-.2, -.4, 0], armR: [-1.25, .35, 0], foreR: [-.05, 0, 0], armL: [.45, 0, .3] }); }
       if (this.st === 'melee') { k = 26; const w = this.t < .13, c = this.combo, s = c === 1 ? -1 : 1; Object.assign(p, c === 2 ? { torso: w ? [-.35, 0, 0] : [.65, 0, 0], armL: w ? [-2.9, 0, .1] : [-.75, 0, 0], foreL: [-.2, 0, 0], armR: w ? [-2.7, 0, -.2] : [-.7, 0, 0] } : { torso: [.15, (w ? -.9 : .95) * -s, 0], armL: [-1.45, w ? .9 * s : -.8 * s, 0], foreL: [-.15, 0, 0], armR: [-1.1, .4, 0] }); p.legL = [-.5, 0, 0]; p.legR = [.45, 0, 0]; p.shinR = [.4, 0, 0]; }
@@ -110,7 +111,7 @@ export class Player {
       pose(B, p, k, dt);
     }
     this.harp.visible = this.harpT > 0 || !!this.play; B.staff.visible = !this.harp.visible && !this.carry; B.sling.rotation.set(this.aiming ? 1.57 + Math.sin(this.spin) * .15 : .1 + Math.sin(this.ph) * .3 * clamp(sp / 5), this.aiming ? this.spin : 0, 0); if (this.aiming) B.sling.rotation.order = 'YXZ'; B.sling.visible = !this.harp.visible && !this.carry;
-    B.staff.rotation.x = this.st === 'melee' ? 1.35 : .4 - B.armL.rotation.x * .6 - B.foreL.rotation.x * .6; B.cape.rotation.x = damp(B.cape.rotation.x, clamp(sp / 8.5) * 1 + (this.st === 'dodge' ? .5 : 0) + .04, 7, dt);
+    B.staff.rotation.x = this.st === 'melee' ? 2.5 : .08 - (B.hips.rotation.x + B.torso.rotation.x + B.armL.rotation.x + B.foreL.rotation.x) * (sp > .4 ? .82 : 1); B.cape.rotation.x = damp(B.cape.rotation.x, clamp(sp / 8.5) * 1 + (this.st === 'dodge' ? .5 : 0) + .04, 7, dt);
   }
 }
 
@@ -139,7 +140,7 @@ const KIND = { wolf: { hp: 58, walk: 2.6, run: 6.6, rad: .75, tall: 1.3, atk: ['
 export class Beast {
   constructor(kind, x, z, o = {}) { Object.assign(this, KIND[kind], { kind, b: beast(kind), st: 'idle', t: 0, sp: 0, ph: rand(6), yaw: 0, vel: V(), pz: 0, cool: rand(.4, 1.6), side: Math.random() < .5 ? -1 : 1, phase: 1, boss: o.boss }); this.max = this.hp; this.root = this.b.root; this.pos = this.root.position; this.pos.copy(onGround(x, z)); this.spawn = this.pos.clone(); this.yaw = yawTo(this.pos, G.player.pos); this.root.rotation.y = this.yaw; if (kind !== 'wolf') this.b.eyes.forEach(e => e.scale.setScalar(1.1)); G.level.add(this.root); G.enemies.push(this); }
   reset() { if (this.st === 'flee' || this.gone) return; this.hp = this.max; this.pos.copy(this.spawn); this.st = 'idle'; this.t = 0; this.cool = 1.5; this.phase = 1; this.pz = 0; }
-  points() { const p = this.pos, s = this.root.scale.y, f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), h = this.b.base * s; return [{ p: V(p.x, p.y + h, p.z), r: .48 * s, part: 'body' }, { p: V(p.x + f.x * .82 * s, p.y + h + .22 * s, p.z + f.z * .82 * s), r: .29 * s, part: 'head' }]; }
+  points() { const p = this.pos, r = this.b.r; return [{ p: V(p.x, p.y + this.b.base * this.root.scale.y, p.z), r: r[0], part: 'body' }, { p: this.b.head.getWorldPosition(V()).add(V(Math.sin(this.yaw) * .1, .02, Math.cos(this.yaw) * .1)), r: r[1], part: 'head' }]; }
   set(st) { this.st = st; this.t = 0; this.did = false; }
   awe() { this.set('stagger'); this.stun = this.boss ? 2 : 3; }
   hit(d, o) {
@@ -166,7 +167,7 @@ export class Beast {
     }
     if (turn) this.yaw = dampAngle(this.yaw, want, turn, dt); this.sp = damp(this.sp, v, this.st === 'attack' ? 26 : 7, dt); const a = dir ?? this.yaw; this.vel.set(Math.sin(a) * this.sp, 0, Math.cos(a) * this.sp); this.pos.addScaledVector(this.vel, dt);
     if (this.st !== 'flee') { for (const e of G.enemies) if (e !== this && !e.gone) this.push(e.pos, this.rad + e.rad * .8); this.push(P.pos, this.rad + .15); collide(this.pos, this.rad * .6); }
-    this.pos.y = damp(this.pos.y, ground(this.pos.x, this.pos.z) + (this.st === 'attack' && this.a === 'pounce' ? Math.sin(clamp(this.t / .62) * 3.14) * 1.9 : 0), 24, dt); this.root.rotation.y = this.yaw; const s = this.root.scale.x; this.ph += dt * this.sp * 2.3 / Math.max(s, .3); animBeast(this.b, this.ph, this.sp / 3.4, o); const g = this.st === 'wind' ? 2 + Math.sin(this.t * 30) : 1; this.b.eyes.forEach(e => e.scale.setScalar(g));
+    this.pos.y = damp(this.pos.y, ground(this.pos.x, this.pos.z) + (this.st === 'attack' && this.a === 'pounce' ? Math.sin(clamp(this.t / .62) * 3.14) * 1.9 : 0), 24, dt); this.root.rotation.y = this.yaw; this.ph += dt * this.sp * 2.3 / this.b.hs; animBeast(this.b, this.ph, this.sp / 3.4, o); const g = this.st === 'wind' ? 2 + Math.sin(this.t * 30) : 1; this.b.eyes.forEach(e => e.scale.setScalar(g));
   }
   push(p, r) { const dx = this.pos.x - p.x, dz = this.pos.z - p.z, d = Math.hypot(dx, dz); if (d < r && d > .01) { this.pos.x += dx / d * (r - d) * .5; this.pos.z += dz / d * (r - d) * .5; } }
 }
@@ -178,7 +179,7 @@ const GA = {
   javelin: { wind: .95, dur: .25, rec: 1, dmg: 20, min: 9, max: 40 }, leap: { wind: .8, dur: .85, rec: 1.6, dmg: 28, min: 7, max: 20 }, bash: { wind: .55, dur: .3, rec: .9, dmg: 18, min: 0, max: 4 }, slash2: { wind: .6, dur: .26, rec: .3, dmg: 20, min: 0, max: 5.5, next: 'sweep' },
 };
 export class Goliath {
-  constructor(x, z) { this.b = humanoid('goliath'); this.root = this.b.root; this.root.scale.setScalar(1.72); this.pos = this.root.position; this.pos.copy(onGround(x, z)); this.spawn = this.pos.clone(); Object.assign(this, { hp: 270, max: 270, phase: 1, st: 'stand', t: 0, yaw: 0, sp: 0, ph: 0, vel: V(), rad: 1.1, tall: 3.6, cool: 1.5, boss: true, kind: 'goliath' }); const s = new T.Sprite(new T.SpriteMaterial({ color: 0xffd070, transparent: true, depthTest: false, fog: false, blending: T.AdditiveBlending, map: glow() })); s.position.set(0, .2, .13); s.scale.setScalar(.35); s.visible = false; this.b.head.add(s); this.mark = s; G.level.add(this.root); G.enemies.push(this); }
+  constructor(x, z) { this.b = humanoid('goliath'); this.root = this.b.root; this.root.scale.setScalar(1.65); this.pos = this.root.position; this.pos.copy(onGround(x, z)); this.spawn = this.pos.clone(); Object.assign(this, { hp: 270, max: 270, phase: 1, st: 'stand', t: 0, yaw: 0, sp: 0, ph: 0, vel: V(), rad: 1.1, tall: 3.6, cool: 1.5, boss: true, kind: 'goliath' }); const s = new T.Sprite(new T.SpriteMaterial({ color: 0xffd070, transparent: true, depthTest: false, fog: false, blending: T.AdditiveBlending, map: glow() })); s.position.set(0, .2, .13); s.scale.setScalar(.35); s.visible = false; this.b.head.add(s); this.mark = s; G.level.add(this.root); G.enemies.push(this); }
   set(s) { this.st = s; this.t = 0; this.did = false; }
   reset() { this.pos.copy(this.spawn); this.hp = this.max; this.cool = 1.5; if (this.phase < 4) this.set('hunt'); else this.set('final'); }
   headPos() { return this.b.head.getWorldPosition(V()).add(V(Math.sin(this.yaw) * .12, .3, Math.cos(this.yaw) * .12)); }
@@ -193,7 +194,7 @@ export class Goliath {
   }
   damage(d) { this.hp -= d; if (this.hp <= 0) { this.set('broken'); this.breakPart(); } }
   breakPart() {
-    const names = ['방패', '창', '투구'], B = this.b, src = [B.shield, B.spear, B.helm][this.phase - 1], w = src.getWorldPosition(V()), g = src.clone(); G.level.add(g); g.position.copy(w); g.scale.setScalar(1.72); src.visible = false; const v = V(rand(-4, 4), 8, rand(-3, 3)).addScaledVector(flat(G.player.pos, this.pos).normalize(), 3); G.updaters.push(dt => { if (g.done) return; v.y -= 15 * dt; g.position.addScaledVector(v, dt); g.rotation.x += 7 * dt; g.rotation.z += 5 * dt; if (g.position.y < ground(g.position.x, g.position.z) + .15) { v.y *= -.3; v.x *= .5; v.z *= .5; play('clang', g.position); if (Math.abs(v.y) < 1.2) g.done = true; } });
+    const names = ['방패', '창', '투구'], B = this.b, src = [B.shield, B.spear, B.helm][this.phase - 1], w = src.getWorldPosition(V()), g = src.clone(); G.level.add(g); g.position.copy(w); g.scale.setScalar(1.65); src.visible = false; const v = V(rand(-4, 4), 8, rand(-3, 3)).addScaledVector(flat(G.player.pos, this.pos).normalize(), 3); G.updaters.push(dt => { if (g.done) return; v.y -= 15 * dt; g.position.addScaledVector(v, dt); g.rotation.x += 7 * dt; g.rotation.z += 5 * dt; if (g.position.y < ground(g.position.x, g.position.z) + .15) { v.y *= -.3; v.x *= .5; v.z *= .5; play('clang', g.position); if (Math.abs(v.y) < 1.2) g.done = true; } });
     ui.toast(`골리앗의 ${names[this.phase - 1]}${this.phase === 2 ? '이' : '가'} 떨어져 나갔습니다`, 4); slowmo(.22, .9); shake(.9); play('clang', this.pos); play('shout', this.pos); puff(w, 40, { color: 0xffc060, size: .2, speed: 8, up: 5, life: .8, add: 1, alpha: 1, grav: 8 }); if (this.phase === 2) B.sword.visible = true; this.phase++; this.hp = this.max; G.onBreak?.(this.phase);
   }
   update(dt) {
@@ -218,7 +219,7 @@ export class Goliath {
     if (turn) this.yaw = dampAngle(this.yaw, to, turn, dt); this.sp = damp(this.sp, v, this.st === 'attack' ? 22 : 5, dt); this.vel.set(Math.sin(this.yaw) * this.sp, 0, Math.cos(this.yaw) * this.sp); this.pos.addScaledVector(this.vel, dt);
     if (this.st !== 'dead') { const dx = this.pos.x - P.pos.x, dz = this.pos.z - P.pos.z, q = Math.hypot(dx, dz); if (q < 1.45 && q > .01 && !this.air && live) { P.pos.x -= dx / q * (1.45 - q); P.pos.z -= dz / q * (1.45 - q); } const r = Math.hypot(this.pos.x, this.pos.z + 4); if (r > 27) { this.pos.x *= 27 / r; this.pos.z = (this.pos.z + 4) * 27 / r - 4; } }
     this.pos.y = ground(this.pos.x, this.pos.z) + (this.air || 0) + (this.fall ? clamp(this.fall) * .25 : 0); this.root.rotation.y = this.yaw; if (!this.fall) this.root.rotation.x = 0; const pf = this.ph; this.ph += dt * (this.sp > .4 ? 1.7 + this.sp * .75 : 0); if (Math.floor(pf / Math.PI) !== Math.floor(this.ph / Math.PI) && !this.air) { shake(.11 * smooth(22, 4, d)); I2(this.pos); }
-    const w = walkPose(this.ph, this.sp / 3.4, .1); if (this.sp > .5 && this.st !== 'attack') p = { ...w, ...(p || guard), legL: w.legL, legR: w.legR, shinL: w.shinL, shinR: w.shinR }; pose(this.b, p || guard, k, dt); this.b.hips.position.y = damp(this.b.hips.position.y, .95 - (this.kneel ? .42 : 0) - (this.st === 'wind' && this.a === 'leap' ? .28 : 0), 9, dt); if (this.phase === 1) this.holdShield(); this.b.sword.rotation.x = this.b.spear.rotation.x = 1.45 - (this.b.armR.rotation.x + this.b.foreR.rotation.x) * (this.st === 'attack' ? 0 : .35);
+    const w = walkPose(this.ph, this.sp / 3.4, .1); if (this.sp > .5 && this.st !== 'attack') p = { ...w, ...(p || guard), legL: w.legL, legR: w.legR, shinL: w.shinL, shinR: w.shinR }; pose(this.b, p || guard, k, dt); this.b.hips.position.y = damp(this.b.hips.position.y, this.b.base - (this.kneel ? .42 : 0) - (this.st === 'wind' && this.a === 'leap' ? .28 : 0), 9, dt); if (this.phase === 1) this.holdShield(); this.b.sword.rotation.x = this.b.spear.rotation.x = 1.45 - (this.b.armR.rotation.x + this.b.foreR.rotation.x) * (this.st === 'attack' ? 0 : .35);
   }
   holdShield() { const s = this.b.shield; s.parent.getWorldQuaternion(qa).invert(); this.root.getWorldQuaternion(qb); s.quaternion.copy(qa.multiply(qb).multiply(qc)); }
   cast(dmg) { const g = this.b.spear.clone(); g.visible = true; g.rotation.set(0, 0, 0); const m = new T.Group(); g.rotation.x = 1.57; m.add(g); m.position.copy(this.pos).add(V(0, 3, 0)); m.scale.setScalar(1.2); G.level.add(m); const P = G.player, tgt = P.pos.clone().addScaledVector(P.vel, .28).add(V(0, .9, 0)), v = tgt.sub(m.position).setLength(27); m.lookAt(m.position.clone().add(v)); let t = 0; this.b.spear.visible = false; const me = this; G.updaters.push(dt => { if (t > 4) return; t += dt; if (t > .9 && me.phase < 3) me.b.spear.visible = true; if (m.stuck) { if (t > 3.8) { G.level.remove(m); t = 9; } return; } m.position.addScaledVector(v, dt); puff(m.position, 1, { size: .3, speed: .2, alpha: .3 }); const c = P.pos.clone(); c.y += .95; if (!m.done && m.position.distanceTo(c) < 1) { m.done = true; P.hurt(dmg, me.pos, { knock: 8 }); } if (m.position.y < ground(m.position.x, m.position.z) + .3) { m.stuck = true; play('stone', m.position); puff(m.position, 10, { size: .7, speed: 2 }); } }); }

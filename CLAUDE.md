@@ -65,6 +65,8 @@ python3 -m http.server 8000
 - **No Build Process**: Pure HTML/CSS, no bundlers or preprocessors needed
 ## 게임: `david/`
 〈목자, 다윗〉은 `david/index.html`에서 실행되는 독립된 3D 게임입니다(배포 주소는 사이트의 `/david/`). 빌드 과정 없이 ES 모듈로 동작하며, 로컬에서는 반드시 HTTP 서버로 열어야 합니다.
-- `js/story.js` 장별 진행과 컷신, `js/actors.js` 전투와 AI, `js/world.js` 지형과 소품, `js/models.js` 캐릭터 모델, `js/engine.js` 렌더링, `js/audio.js` 음악과 효과음
+- `js/story.js` 장별 진행과 컷신, `js/actors.js` 전투와 AI, `js/world.js` 지형과 소품, `js/models.js` 캐릭터 조립과 자세, `js/assets.js` 파일 로딩(장별 목록은 `SETS`), `js/engine.js` 렌더링, `js/audio.js` 음악과 효과음
+- `assets/mdl` 모델은 meshopt로 압축한 glTF JSON과 webp 텍스처입니다. `.glb`는 아티팩트에서 막히므로 쓰지 마세요. 군중 병사(`c_*`) 노멀맵의 파란 채널은 금속도입니다
+- 동물 모델은 CC BY 4.0이라 출처 표기가 필요합니다. 에셋을 바꾸면 `CREDITS.md`와 게임의 출처 화면을 함께 고치세요
 - `vendor/three.min.js`는 three.js 0.187.0과 후처리 패스를 묶은 파일입니다
 - 성경 본문은 개역한글(1961)을 사용합니다. 본문을 추가할 때는 원문과 대조하세요

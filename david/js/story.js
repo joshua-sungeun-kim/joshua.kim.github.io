@@ -7,6 +7,7 @@ import { shot, beginCine, endCine, dropShot } from './camera.js';
 import { ui, key } from './ui.js';
 import { play, setMusic } from './audio.js';
 import { pressed } from './input.js';
+import { need } from './assets.js';
 
 const at = (x, y, z) => onGround(x, z, y), P = () => G.player;
 const near = (p, r) => until(() => G.mode === 'play' && dist2(P().pos, p) < r);
@@ -20,8 +21,10 @@ export function prepare(n) {
   loadLevel(n); G.player ||= new Player(); const p = P(), [x, z, yaw] = G.def.start; p.reset(); p.carry = p.play = p.custom = p.faceYaw = p.walkTo = null; p.smooth = 0; p.place(V(x, 0, z), yaw); checkpoint(p.pos, yaw); ui.boss(null); ui.goal(''); ui.tip(''); ui.hush();
 }
 export function titleScene() { prepare(1); G.mode = 'title'; const p = P(); p.yaw = p.root.rotation.y = 2.2; for (const [x, z] of [[6, 31], [8.5, 34], [1, 29.5], [5, 27], [-3, 28], [10, 30]]) new Sheep(x, z); setMusic('pasture'); }
+let starting = 0;
 export async function startChapter(n) {
-  G.mode = 'loading'; ui.screen(null); ui.fade(1, .6); await wait(.7); prepare(n); if (n === 1) G.stats = { time: 0, hits: 0, throws: 0, falls: 0 };
+  const turn = ++starting;
+  G.mode = 'loading'; ui.screen(null); ui.fade(1, .6); const ready = need(n); await wait(.7); ui.busy(true); try { await ready; } catch { ui.busy(false); ui.toast('그림 파일을 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요', 8); ui.fade(0, .5); G.mode = 'title'; ui.screen('title'); return; } if (turn !== starting) return; ui.busy(false); prepare(n); if (n === 1) G.stats = { time: 0, hits: 0, throws: 0, falls: 0 };
   G.save.chapter = n; G.save.unlocked = Math.max(G.save.unlocked, n); persist(); beginCine(); await wait(.3); ui.fade(0, 1.8); [, one, two, three][n]();
 }
 
@@ -70,7 +73,7 @@ async function two() {
   await shot({ from: () => lion.pos.clone().add(V(-.9, 1.1, 3.4)), to: () => lion.pos.clone().add(V(-.6, 1.2, 4.2)), look: () => lion.pos.clone().add(V(0, 1.5, .5)), dur: 2, fov: 44 });
   endCine(Math.atan2(lion.pos.x - p.pos.x, lion.pos.z - p.pos.z)); checkpoint(onGround(pathX(-71), -71), Math.PI); G.boss = lion; lion.set('hunt'); ui.boss('굶주린 사자'); setMusic('boss'); ui.goal('사자에게서 어린양을 지키세요', '눈이 번뜩이면 곧 덤벼듭니다');
   await until(() => lion.hp <= 0); G.over = true; ui.boss(null); G.boss = null; G.gate = null; setMusic('dusk'); ui.goal('어린양에게 가세요'); G.marker = lamb.pos; G.onAct = null; G.prompter = () => dist2(lamb.pos, p.pos) < 3 ? '어린양 안아 올리기' : null; let took = false; G.onAct = () => { if (dist2(lamb.pos, p.pos) < 3) took = true; }; await until(() => took);
-  G.marker = null; G.prompter = G.onAct = null; beginCine(); ui.goal(''); lamb.st = 'carried'; lamb.root.scale.multiplyScalar(1.3); p.carry = true; lamb.update = function (dt) { const q = p.B.torso.localToWorld(V(0, .52, -.13)); this.pos.copy(q); this.pos.y -= .3; this.root.rotation.set(0, p.yaw + Math.PI / 2, 0); this.b.legs.forEach(l => { l.u.rotation.x = .2; }); }; play('lamb'); play('grace'); setSky('glory', 9);
+  G.marker = null; G.prompter = G.onAct = null; beginCine(); ui.goal(''); lamb.st = 'carried'; lamb.root.scale.multiplyScalar(.95); p.carry = true; lamb.update = function (dt) { const q = p.B.torso.localToWorld(V(0, .36, -.15)); this.pos.copy(q); this.pos.y -= .3; this.root.rotation.set(0, p.yaw + Math.PI / 2, 0); this.b.legs.forEach(l => { l.u.rotation.x = .2; }); }; play('lamb'); play('grace'); setSky('glory', 9);
   p.pos.copy(onGround(pathX(-78), -78)); p.yaw = 0; p.faceYaw = 0; p.walkTo = { p: V(pathX(-60), 0, -58), v: 1.4 };
   await shot({ from: rel(4.2, 1.6, 1), to: rel(4.6, .8, 1.4), look: rel(0, 0, 1.5), dur: 6, fov: 38, say: ['다윗', '이제 괜찮아. 집으로 가자.'] });
   await shot({ from: rel(-3.5, 2, 1.2), to: rel(-6, 3, 4), look: rel(2, 0, 1.6), dur: 8.5, fov: 44, verse: ['내가 따라가서 그것을 치고 그 입에서 새끼를 건져내었고', '사무엘상 17:35'] }); startChapter(3);

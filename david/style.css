@@ -38,7 +38,7 @@ body:not([data-mode=play]) #hud{opacity:0}
 body[data-mode=play] #cap{bottom:21vh}
 #chap{left:6vw;top:50%;display:grid;opacity:0;z-index:5}#chap.on{animation:chap 6.5s both}#chap span{color:var(--gold);font-size:20px}#chap b{font:400 clamp(40px,7vw,86px)/1.15 var(--t)}#chap small{font-size:19px}
 @keyframes chap{0%{opacity:0;translate:-24px -50%}18%,78%{opacity:1;translate:0 -50%}100%{opacity:0;translate:10px -50%}}
-#fade{inset:0;background:#000;opacity:0;z-index:4}
+#fade{inset:0;background:#000;opacity:0;z-index:4;display:grid;place-items:center;color:#d8c9a8;font-size:17px}
 
 /* 메뉴 */
 .screen{position:fixed;inset:0;display:none;z-index:10;overflow-y:auto;padding:max(24px,5vh) max(24px,7vw)}.screen.on{display:grid;align-items:center}
@@ -64,3 +64,5 @@ label{display:grid;grid-template-columns:112px 1fr;align-items:center;min-height
 @media(max-width:640px){#title{background:linear-gradient(0deg,#1a0f07e6 20%,#1a0f0733 80%)}#title.on{align-items:end}#goal{left:18px;top:18px}.touch #vit{bottom:auto;top:104px;left:18px;translate:none;width:180px}.touch #boss{top:158px;width:80vw}#tip{top:172px}.panel{padding:22px}label{grid-template-columns:92px 1fr}.keys{gap:8px 12px;font-size:16px}#stick{left:78px;bottom:52px}}
 @media(max-height:480px){h1{font-size:44px}nav{margin-top:12px;gap:0}.col p{margin-top:6px;font-size:16px}button{font-size:17px}.touch #tip{top:64px}.touch #goal b{font-size:19px}}
 @media(prefers-reduced-motion:reduce){#chap.on{animation-timing-function:step-end}#vit.danger .hp{animation:none}}
+
+#credits ul{list-style:none;margin:0 0 14px;padding:0;text-align:left}#credits a{color:inherit;text-underline-offset:3px}

@@ -1,0 +1,19 @@
+# 출처
+
+## CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+뼈대, 털, 크기, 텍스처 해상도를 게임에 맞게 고쳐서 사용했습니다.
+
+| 파일 | 원작 | 작가 | 주소 |
+|---|---|---|---|
+| `b_lion.json` | Lion animation | dinomaster | https://sketchfab.com/3d-models/631fb5815e4848a5b9529d99ebbf7051 |
+| `b_bear.json` | Grizzly Bear | freddy1231 | https://sketchfab.com/3d-models/95baabcbc8634f6dace4376767a6024e |
+| `b_wolf.json` | Italian White Wolf | sdpm | https://sketchfab.com/3d-models/1de9441cb0744c0d8459ce957b8d0a57 |
+| `b_sheep.json` | Sheep | hendrikReyneke | https://sketchfab.com/3d-models/67abff7459f34afca11e3effab62c761 |
+
+## CC0
+- Poly Haven (https://polyhaven.com): 하늘, 땅 재질, 나무, 풀, 바위, 옷감과 금속 재질
+- MakeHuman (http://www.makehumancommunity.org): 사람 모델의 바탕
+
+## 기타
+- three.js 0.187.0, meshoptimizer 디코더 (MIT)
+- 성경 본문: 개역한글(1961)

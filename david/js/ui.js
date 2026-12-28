@@ -16,6 +16,7 @@ export const ui = {
   boss(name) { $('boss').classList.toggle('on', !!name); if (name) set($('bossN'), name); },
   chapter(n, name, sub) { set($('chN'), n); set($('chT'), name); set($('chS'), sub); $('chap').classList.remove('on'); void $('chap').offsetWidth; $('chap').classList.add('on'); },
   chapterOff() { $('chap').classList.remove('on'); },
+  busy(on) { $('fade').textContent = on ? '다음 장을 불러오고 있습니다' : ''; },
   fade(v, secs = 1) { const f = $('fade'); f.style.transition = `opacity ${secs}s`; f.style.opacity = v; },
   screen(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); document.body.classList.toggle('menu', !!id); if (id && !I.touch) $(id).querySelector('button:not([disabled]),a')?.focus({ preventScroll: true }); },
 };

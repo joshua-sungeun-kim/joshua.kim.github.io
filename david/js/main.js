@@ -8,6 +8,7 @@ import { ui, updateUI, $ } from './ui.js';
 import { startAudio, setMusic, setVolumes, suspendAudio, play } from './audio.js';
 import { titleScene, startChapter } from './story.js';
 import { ground } from './world.js';
+import { need, prefetch, useSmallTextures } from './assets.js';
 
 let paused = null;
 function sim(dt) { // 게임 시간 dt만큼 한 번 진행
@@ -49,7 +50,8 @@ renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault
 
 G.dev = { sim, render: () => render(G.player.pos), begin, camera, quality, ground, I };
 const step = (t, p) => new Promise(r => { $('loadT').textContent = t; $('loadF').style.transform = `scaleX(${p})`; requestAnimationFrame(() => setTimeout(r, 20)); });
-await step('빛과 하늘을 준비하고 있습니다', .25); setQuality();
-await step('들판을 가꾸고 있습니다', .5); titleScene(); updateUI(0);
-await step('양 떼를 풀어놓고 있습니다', .8); updateCamera(.016, .016); compile(); render(G.player.pos);
-await step('준비되었습니다', 1); refresh(); $('load').classList.add('off'); ui.screen('title'); last = performance.now(); requestAnimationFrame(frame);
+await step('빛과 하늘을 준비하고 있습니다', .03); setQuality(); useSmallTextures(quality.name === 'low');
+await need(0, p => { $('loadT').textContent = `들판을 불러오고 있습니다 ${Math.round(p * 100)}%`; $('loadF').style.transform = `scaleX(${.05 + p * .75})`; });
+await step('들판을 가꾸고 있습니다', .85); titleScene(); updateUI(0);
+await step('양 떼를 풀어놓고 있습니다', .92); updateCamera(.016, .016); compile(); render(G.player.pos);
+await step('준비되었습니다', 1); refresh(); $('load').classList.add('off'); ui.screen('title'); last = performance.now(); requestAnimationFrame(frame); prefetch();
