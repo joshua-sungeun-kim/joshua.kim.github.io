@@ -12,7 +12,7 @@
 
 ## CC0
 - Poly Haven (https://polyhaven.com): 하늘, 땅 재질, 나무, 풀, 바위, 옷감과 금속 재질
-- MakeHuman (http://www.makehumancommunity.org): 사람 모델의 바탕
+- MakeHuman (http://www.makehumancommunity.org): 사람 모델의 바탕(다윗의 머리카락, 옷, 장신구는 직접 제작)
 
 ## 모션캡처
 `assets/anim/human.json`은 CMU Graphics Lab Motion Capture Database(BVH 변환: Bruce Hahne)의 동작을 골라 게임 뼈대에 맞게 옮긴 것입니다. 자유롭게 쓸 수 있는 자료입니다.
