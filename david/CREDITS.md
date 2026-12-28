@@ -14,6 +14,13 @@
 - Poly Haven (https://polyhaven.com): 하늘, 땅 재질, 나무, 풀, 바위, 옷감과 금속 재질
 - MakeHuman (http://www.makehumancommunity.org): 사람 모델의 바탕
 
+## 모션캡처
+`assets/anim/human.json`은 CMU Graphics Lab Motion Capture Database(BVH 변환: Bruce Hahne)의 동작을 골라 게임 뼈대에 맞게 옮긴 것입니다. 자유롭게 쓸 수 있는 자료입니다.
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+사용한 동작: 35_01, 35_17, 16_45, 17_08, 82_08, 127_24, 90_18, 124_07, 124_01, 02_07, 02_08
+
 ## 기타
 - three.js 0.187.0, meshoptimizer 디코더 (MIT)
 - 성경 본문: 개역한글(1961)

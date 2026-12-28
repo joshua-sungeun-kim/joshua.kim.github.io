@@ -1,4 +1,4 @@
-// 절차적으로 만드는 캐릭터 모델과 뼈대 애니메이션
+// 캐릭터 모델 조립과 재질 (움직임은 motion.js)
 import { T, V, G, clamp, lerp, noise, seeded } from './state.js';
 import { U, fx, quality } from './engine.js';
 import { A, prop } from './assets.js';
@@ -41,7 +41,7 @@ function surface(m, o = {}) { // 재질은 한 번만 손본다
 // 다윗의 겉옷: 빠르게 달릴수록 뒤로 들린다
 const lift = { value: 0, rotation: { get x() { return lift.value; }, set x(v) { lift.value = v; }, y: 0, z: 0 } };
 const capeFx = sh => { rim(sh); sh.uniforms.uLift = lift; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind,uLift;').replace('#include <skinning_vertex>', `#include <skinning_vertex>
-  { float cd=clamp((1.-uv.y)/3.6,0.,1.); cd*=cd; transformed.z-=cd*(uLift*.62+.03+(sin(uTime*5.2+uv.y*2.2)*.05+sin(uTime*2.3+uv.x*1.9)*.045)*(.35+uLift)); transformed.y+=cd*uLift*.22; }`); };
+  { float cd=clamp((uv.y+2.5)/3.5,0.,1.); cd*=cd; transformed.z-=cd*(uLift*1.05+.03+(sin(uTime*5.2+uv.y*2.2)*.05+sin(uTime*2.3+uv.x*1.9)*.045)*(.35+uLift)); transformed.y+=cd*uLift*.4; }`); };
 
 const HUMAN = ['hips', 'torso', 'head', 'armL', 'foreL', 'handL', 'faL', 'fbL', 'thL', 'armR', 'foreR', 'handR', 'faR', 'fbR', 'thR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 /* 사람. 앞은 +z. 뼈의 회전이 0이면 똑바로 서서 팔을 내린 자세다 */
@@ -56,25 +56,27 @@ export function humanoid(kind) {
   return B;
 }
 
-// 목표 자세로 부드럽게 보간한다. 지정하지 않은 뼈는 기본 자세로 돌아간다
-const BONES = ['hips', 'torso', 'head', 'armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'];
-export function pose(B, tgt, k, dt) { const e = 1 - Math.exp(-k * dt); for (const n of BONES) { const t = tgt[n] || [0, 0, 0], r = B[n].rotation; r.x += (t[0] - r.x) * e; r.y += (t[1] - r.y) * e; r.z += (t[2] - r.z) * e; } }
-export function walkPose(ph, sp, run) { const a = clamp(sp) * (.5 + run * .4), s = Math.sin(ph), c = Math.cos(ph); return { hips: [run * .05, s * .08 * a, 0], torso: [.04 + run * .22, -s * .14 * a, 0], head: [-.04 - run * .16, 0, 0], legL: [-s * a, 0, 0], legR: [s * a, 0, 0], shinL: [Math.max(0, c) * a * 1.5 + .05, 0, 0], shinR: [Math.max(0, -c) * a * 1.5 + .05, 0, 0], armL: [s * a * .75, 0, .1], armR: [-s * a * .75, 0, -.1], foreL: [-.25 - run * .8, 0, 0], foreR: [-.25 - run * .8, 0, 0] }; }
-
 /* 네발짐승 */
 const BEASTS = { sheep: { m: 'b_sheep', s: 1, hs: .8, r: [.4, .2] }, lamb: { m: 'b_sheep', s: .56, hs: .5, r: [.3, .15] }, wolf: { m: 'b_wolf', s: 1, hs: 1, r: [.46, .28], eye: [.052, .035, .125, .05] }, bear: { m: 'b_bear', s: 1.12, hs: 1.75, r: [.85, .46], eye: [.085, -.02, .2, .06] }, lion: { m: 'b_lion', s: 1.12, hs: 1.55, r: [.74, .45], eye: [.062, .012, .17, .06] } };
 let spark; const sparkTex = () => { if (spark) return spark; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#ffb84a'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return spark = new T.CanvasTexture(c); };
+// 다리를 크게 뻗어도 배 가죽이 딸려 가지 않게, 몸통 가운데의 다리 가중치를 몸통으로 옮긴다
+const mended = new WeakSet(), pv = new T.Vector3(), step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+function mendLegs(o, b) {
+  const g = o.geometry, S = o.skeleton, W = g.attributes.skinWeight, J = g.attributes.skinIndex; if (mended.has(g) || !W) return; mended.add(g); const id = n => S.bones.findIndex(x => x.name === n), body = id('body'), legs = [0, 1, 2, 3].map(i => [id('u' + i), id('l' + i)]), H = b.base, zf = b.legs[0].u.position.z, zh = b.legs[2].u.position.z, top = H + b.legs[0].u.position.y, M = S.boneInverses[body].clone().multiply(o.bindMatrix), w = new Float32Array(W.count * 4), ix = new Uint8Array(W.count * 4);
+  // 좌우 다리의 경계는 높이별로 두 다리 사이의 가장 넓은 틈에서 찾는다. 스캔 원본의 다리가 가운데에서 치우쳐 있기 때문이다
+  const N = 7, xs = [0, 1].map(() => Array.from({ length: N }, () => [])), P = g.attributes.position; for (let i = 0; i < W.count; i++) { pv.fromBufferAttribute(P, i).applyMatrix4(M); const y = (pv.y + H) / (top * .6), e = pv.z > (zf + zh) / 2 ? 0 : 1; if (y < 1 && y > -.2 && Math.abs(pv.z - (e ? zh : zf)) < .42 * H) xs[e][Math.max(0, Math.min(N - 1, Math.floor(y * N)))].push(pv.x); }
+  const split = xs.map(B => { const out = []; let last = 0; for (let n = N - 1; n >= 0; n--) { const L = B[n].sort((a, b) => a - b); let best = .012 * H; for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > best && Math.abs((L[i] + L[i - 1]) / 2 - last) < .13 * H) { best = L[i] - L[i - 1]; out[n] = (L[i] + L[i - 1]) / 2; } out[n] ??= last; last = out[n]; } return out; });
+  for (let i = 0; i < W.count; i++) {
+    pv.fromBufferAttribute(g.attributes.position, i).applyMatrix4(M); const y = pv.y + H, keepF = step(zf - .3 * H, zf - .12 * H, pv.z), keepH = 1 - step(zh + .14 * H, zh + .32 * H, pv.z), low = 1 - step(top - .42 * H, top - .25 * H, y), acc = new Map(), add = (k, v) => v > 0 && acc.set(k, (acc.get(k) || 0) + v);
+    for (let c = 0; c < 4; c++) { const j = J.getComponent(i, c), v = W.getComponent(i, c), l = legs.findIndex(q => q.includes(j)); if (l < 0) { add(j, v); continue; } const k = Math.max(low * (y < top * .22 ? 1 : 1 - step(.22 * H, .3 * H, Math.abs(pv.z - (l < 2 ? zf : zh)))), l < 2 ? keepF : keepH), mid = split[l < 2 ? 0 : 1][Math.max(0, Math.min(N - 1, Math.floor(y / (top * .6) * N)))], own = pv.x >= mid ? l & ~1 : l | 1, t = own === l ? 0 : low; add(j, v * k * (1 - t)); add(legs[own][legs[l].indexOf(j)], v * k * t); add(body, v * (1 - k)); }
+    const L = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = L.reduce((a, q) => a + q[1], 0) || 1; L.forEach((q, c) => { ix[i * 4 + c] = q[0]; w[i * 4 + c] = q[1] / sum; });
+  }
+  g.setAttribute('skinWeight', new T.BufferAttribute(w, 4)); g.setAttribute('skinIndex', new T.BufferAttribute(ix, 4));
+}
 export function beast(kind) {
   const c = BEASTS[kind], root = new T.Group(), sk = T.cloneSkinned(A.mdl[c.m]), n = k => sk.getObjectByName(k); root.add(sk); root.scale.setScalar(c.s);
   sk.traverse(o => { if (o.isMesh) { o.castShadow = o.material.name !== 'eye'; o.receiveShadow = true; o.frustumCulled = false; surface(o.material); if (kind === 'lion' && o.material.name === 'body') o.material.color.setRGB(1.3, .92, .58); } }); // 사자는 갈기의 회색기를 걷어낸다
-  const b = { root, body: n('body'), neck: n('neck'), head: n('head'), jaw: n('jaw'), tail: n('tail'), legs: [0, 1, 2, 3].map(i => ({ u: n('u' + i), l: n('l' + i) })), eyes: [], kind, hs: c.hs, r: c.r }; b.base = b.body.position.y;
+  const b = { root, body: n('body'), neck: n('neck'), head: n('head'), jaw: n('jaw'), tail: n('tail'), legs: [0, 1, 2, 3].map(i => ({ u: n('u' + i), l: n('l' + i) })), eyes: [], kind, hs: c.hs, r: c.r }; b.base = b.body.position.y; sk.traverse(o => o.isSkinnedMesh && mendLegs(o, b));
   if (c.eye) for (const s of [-1, 1]) { const g = bone(b.head, s * c.eye[0], c.eye[1], c.eye[2]), e = new T.Sprite(new T.SpriteMaterial({ map: sparkTex(), color: 0xffa030, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: .8 })); e.scale.setScalar(c.eye[3]); g.add(e); b.eyes.push(g); } // 어둠 속에서 번뜩이는 눈. 공격 직전에 커진다
   return b;
-}
-export function animBeast(b, ph, sp, o = {}) { // sp 0 정지, 1 걷기, 2 질주
-  const run = clamp(sp - 1), a = clamp(sp) * (.42 + run * .5), off = [0, Math.PI * (1 - run * .75), Math.PI * (1 - run * .1), run * Math.PI * .8];
-  b.legs.forEach((l, i) => { const p = ph + off[i]; l.u.rotation.x = lerp(l.u.rotation.x, Math.sin(p) * a + (o.crouch || 0) * (i < 2 ? -.5 : .5) + (i < 2 ? (o.reach || 0) * -1.2 : (o.reach || 0) * 1), .4); l.l.rotation.x = lerp(l.l.rotation.x, Math.max(0, Math.cos(p)) * a * 1.1 + (o.crouch || 0) * (i < 2 ? .8 : -.8), .4); });
-  b.body.position.y = lerp(b.body.position.y, b.base + Math.abs(Math.sin(ph)) * a * .07 - (o.crouch || 0) * .15 + Math.sin(G.time * 2) * .006, .4);
-  b.body.rotation.x = lerp(b.body.rotation.x, Math.sin(ph) * run * .14 + (o.pitch || 0), .3); b.body.rotation.z = lerp(b.body.rotation.z, o.roll || 0, .12);
-  b.neck.rotation.x = lerp(b.neck.rotation.x, (o.neck || 0) + Math.sin(ph) * .05, .15); b.neck.rotation.y = lerp(b.neck.rotation.y, o.look || 0, .12); b.jaw.rotation.x = lerp(b.jaw.rotation.x, (o.jaw || 0) * .42, .25); b.tail.rotation.x = -.2 - run * .8 + Math.sin(ph * .5) * .1; b.tail.rotation.z = Math.sin(G.time * 3 + ph) * .22;
 }

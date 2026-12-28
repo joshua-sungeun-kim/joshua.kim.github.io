@@ -36,10 +36,11 @@ const load = {
   },
   mdl: async n => { const g = await loader.parseAsync(await glb(`${base}mdl/${n}.json`), base + 'mdl/'); g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) mendNormals(o.geometry); for (const m of [o.material].flat()) if (m) for (const k of ['map', 'normalMap']) if (m[k]) m[k].anisotropy = 4; }); A.mdl[n] = g.scene; },
 };
+load.anim = async n => { const r = await fetch(`${base}anim/${n}.json`); if (!r.ok) throw new Error(`anim ${r.status}`); A.anim(await r.json()); }; // 모션 클립
 const SCALE = { morning: 2.4167, dusk: 16.75, night: 3.4688, elah: 15.75, glory: 17.5417 };
 const M = (...a) => a.map(n => 'mdl:' + n);
 const SETS = {
-  0: ['ground', 'blades', 'sky:morning', ...M('david', 'gear', 'b_sheep', 'olive', 'olive2', 'oak', 'bush', 'cyp', 'broom', 'rockA', 'rockB', 'rockC', 'rockD', 'stones')],
+  0: ['ground', 'anim:human', 'blades', 'sky:morning', ...M('david', 'gear', 'b_sheep', 'olive', 'olive2', 'oak', 'bush', 'cyp', 'broom', 'rockA', 'rockB', 'rockC', 'rockD', 'stones')],
   1: ['sky:dusk', ...M('b_wolf')],
   2: ['sky:night', 'sky:dusk', 'sky:glory', ...M('b_wolf', 'b_bear', 'b_lion')],
   3: ['sky:elah', 'sky:glory', ...M('goliath', 'c_isr0', 'c_isr1', 'c_phi0', 'c_phi1')],
