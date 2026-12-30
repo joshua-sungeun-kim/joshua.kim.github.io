@@ -1,5 +1,5 @@
 // 이야기: 세 장의 진행, 컷신, 목표. 성경 본문은 개역한글
-import { T, G, V, rand, dist2, until, wait, tasks, persist, damp } from './state.js';
+import { T, G, V, rand, dist2, until, wait, tasks, persist, damp, track } from './state.js';
 import { setSky, puff, post, shake, ring } from './engine.js';
 import { loadLevel, onGround, ground, pathX, streamZ } from './world.js';
 import { Player, Sheep, Beast, Goliath, Jar, slowmo, glow } from './actors.js';
@@ -26,7 +26,7 @@ let starting = 0;
 export async function startChapter(n, stage = 0) {
   const turn = ++starting;
   G.mode = 'loading'; ui.screen(null); ui.fade(1, .6); const ready = need(n); await wait(.7); ui.busy(true); try { await ready; } catch { ui.busy(false); ui.toast('그림 파일을 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요', 8); ui.fade(0, .5); G.mode = 'title'; ui.screen('title'); return; } if (turn !== starting) return; ui.busy(false); prepare(n); if (n === 1) G.stats = { time: 0, hits: 0, throws: 0, falls: 0, perfects: 0, parries: 0 };
-  G.save.chapter = n; G.save.stage = stage; G.save.unlocked = Math.max(G.save.unlocked, n); persist(); beginCine(); await wait(.3); ui.fade(0, 1.8); [, one, two, three][n](stage);
+  G.save.chapter = n; G.save.stage = stage; G.save.unlocked = Math.max(G.save.unlocked, n); persist(); track(`chapter_${n}_start`); beginCine(); await wait(.3); ui.fade(0, 1.8); [, one, two, three][n](stage);
 }
 
 /* 2장 */
@@ -41,7 +41,7 @@ async function two() {
   const fight = async (z, gate, list, msg) => { await until(() => G.mode === 'play' && p.pos.z < z); G.gate = gate; list.forEach(([k, dx, dz]) => new Beast(k, pathX(z + dz) + dx, z + dz)); play('howl'); setMusic('battle'); ui.goal(msg, ''); await until(() => !live().length); G.gate = null; setMusic('night'); ui.goal('골짜기를 지나 어린양을 찾으세요', '꺼진 모닥불을 밝히면 체력이 회복됩니다'); };
   await fight(46, 28, [['wolf', -4, -14], ['wolf', 5, -16]], '늑대를 물리치세요'); await fight(3, -16, [['wolf', 0, -15], ['wolf', -8, -10], ['wolf', 8, -11]], '늑대 떼를 물리치세요');
   await until(() => G.mode === 'play' && p.pos.z < -31); G.gate = -52; beginCine(); const bear = new Beast('bear', pathX(-46), -46, { boss: true }); bear.st = 'roar'; bear.t = -1; setMusic('tense'); p.faceYaw = Math.PI;
-  await shot({ from: at(pathX(-38) + 3, 1, -39), to: at(pathX(-38) + 2, 1.4, -40.5), look: () => bear.pos.clone().add(V(0, 1.4, 0)), dur: 3.4, fov: 42 }); endCine(Math.atan2(bear.pos.x - p.pos.x, bear.pos.z - p.pos.z)); checkpoint(p.pos, Math.PI); G.boss = bear; ui.boss('골짜기의 곰'); setMusic('battle'); ui.goal('곰을 물리치세요', '땅을 내리치면 물결이 닿을 때 구르세요');
+  await shot({ from: at(pathX(-38) + 3, 1, -39), to: at(pathX(-38) + 2, 1.4, -40.5), look: () => bear.pos.clone().add(V(0, 1.4, 0)), dur: 3.4, fov: 42 }); endCine(Math.atan2(bear.pos.x - p.pos.x, bear.pos.z - p.pos.z)); checkpoint(p.pos, Math.PI); G.boss = bear; ui.boss('골짜기의 곰'); setMusic('battle'); ui.goal('곰을 물리치세요', '땅을 내리치면 물결이 닿을 때 뛰어넘으세요');
   await until(() => bear.hp <= 0); ui.boss(null); G.boss = null; G.gate = null; setMusic('night'); ui.goal('어린양의 울음소리를 따라가세요', '마지막 모닥불을 밝히세요'); play('lamb');
   await until(() => G.mode === 'play' && p.pos.z < -70); G.gate = -89; beginCine(); G.fill.position.copy(onGround(pathX(-84) + 4, -79, 6)); const lion = new Beast('lion', pathX(-84) + 1, -83.5, { boss: true }); lion.keepBody = true; lion.st = 'recover'; lion.a = 'pounce'; lion.t = -99; setMusic('tense'); p.faceYaw = Math.PI;
   await shot({ from: at(pathX(-88) - 1.6, .7, -86.2), to: at(pathX(-88) - 1.2, .8, -86.6), look: () => lamb.pos.clone().add(V(0, .35, 0)), dur: 3, fov: 36, say: ['다윗', '저기 있다. 다치지 않았구나.'] }); play('lamb');
@@ -88,11 +88,11 @@ async function three() {
   setSky('glory', 7); setMusic('glory'); p.faceYaw = Math.PI;
   await shot({ from: rel(3.2, 1.5, .9), to: rel(2.7, .9, 1.35), look: rel(0, 0, 1.5), dur: 7, fov: 36, verse: ['전쟁은 여호와께 속한 것인즉 그가 너희를 우리 손에 붙이시리라', '사무엘상 17:47'] });
   play('cheer'); await shot({ from: at(9, 3, 24), to: at(20, 22, 40), look: V(0, 1, 6), look2: V(0, 2, -20), dur: 10, fov: 46, verse: ['나의 평생에 선하심과 인자하심이 정녕 나를 따르리니 내가 여호와의 집에 영원히 거하리로다', '시편 23:6'] });
-  ui.hush(); G.save.done = true; persist(); G.mode = 'end'; document.body.classList.remove('letter'); const s = G.stats; document.getElementById('result').textContent = `플레이 시간 ${Math.floor(s.time / 60)}분 ${Math.floor(s.time % 60)}초, 던진 돌 ${s.throws}개, 다시 일어선 횟수 ${s.falls}번`; ui.screen('end');
+  ui.hush(); G.save.done = true; persist(); track('game_clear'); G.mode = 'end'; document.body.classList.remove('letter'); const s = G.stats; document.getElementById('result').textContent = `플레이 시간 ${Math.floor(s.time / 60)}분 ${Math.floor(s.time % 60)}초, 던진 돌 ${s.throws}개, 다시 일어선 횟수 ${s.falls}번`; ui.screen('end');
 }
 
 /* 쓰러졌을 때: 체크포인트에서 다시 일어난다 */
 G.onDeath = async () => {
-  G.stats.falls++; slowmo(.35, 1.4); const mode = G.mode; await wait(1.2); if (mode !== 'play') return; G.mode = 'dead'; ui.fade(1, 1.2); await wait(1.1); ui.verse('내 영혼을 소생시키시고 자기 이름을 위하여 의의 길로 인도하시는도다', '시편 23:3', 4.5); await wait(3.2);
+  G.stats.falls++; track(`chapter_${G.chapter}_fall`); slowmo(.35, 1.4); const mode = G.mode; await wait(1.2); if (mode !== 'play') return; G.mode = 'dead'; ui.fade(1, 1.2); await wait(1.1); ui.verse('내 영혼을 소생시키시고 자기 이름을 위하여 의의 길로 인도하시는도다', '시편 23:3', 4.5); await wait(3.2);
   const p = P(), pr = p.praise; p.reset(); p.praise = Math.max(pr, 40); p.place(G.checkpoint, G.checkYaw); p.inv = 2; G.waves = []; for (const e of G.enemies) e.reset(); G.onRetry?.(); G.mode = 'play'; ui.fade(0, 1.2); play('grace');
 };

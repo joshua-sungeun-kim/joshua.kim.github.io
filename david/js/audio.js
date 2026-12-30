@@ -73,6 +73,8 @@ const S = {
   glint: (t, v) => { osc('sine', 2200, t, .16, env(t, .004, .07 * v, .16, sfx, .4)); osc('sine', 3300, t, .12, env(t, .004, .04 * v, .12, sfx, .4)); },
   parry: t => { noise(t, .05, filt('bandpass', 1500, 1.2, env(t, .001, .8, .07, sfx, .2))); I.drum(t, .8, 190, sfx); for (const f of [660, 990, 1480, 2230]) osc('triangle', f, t, .9, env(t, .001, .09, .85, sfx, .7)); },
   unlock: t => [74, 78, 81, 86, 90].forEach((n, i) => I.harp(n, t + i * .09, .45, sfx)), miss: t => I.harp(45, t, .16, sfx),
+  jump: t => { const f = filt('bandpass', 420, .9, env(t, .02, .2, .16, sfx, .05)); f.frequency.linearRampToValueAtTime(820, t + .14); noise(t, .2, f); },
+  land: (t, v) => { I.drum(t, .28 * v, 78, sfx); noise(t, .1, filt('lowpass', 620, .8, env(t, .003, .3 * v, .11, sfx, .05))); },
   jar: (t, v) => { for (let i = 0; i < 6; i++) { const u = t + rand(.12); osc('triangle', rand(900, 2600), u, .1, env(u, .001, .11 * v, .12, sfx, .2)); } noise(t, .1, filt('bandpass', 1800, 1, env(t, .001, .4 * v, .13, sfx, .2))); },
   swing: t => { const f = filt('bandpass', 500, 1.5, env(t, .03, .28, .16, sfx, .1)); f.frequency.linearRampToValueAtTime(1300, t + .1); noise(t, .2, f); }, dodge: t => noise(t, .2, filt('bandpass', 700, .7, env(t, .03, .24, .2, sfx, .1))),
   hurt: t => { I.drum(t, .7, 70, sfx); voice(t, 190, 120, .22, .4, [[600, 5, 1], [1100, 6, .6]]); }, slow: t => { const o = osc('sine', 330, t, .8, env(t, .02, .15, .8, sfx, .7)); o.frequency.exponentialRampToValueAtTime(82, t + .7); },
