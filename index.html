@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>조슈아 솔루션 - 검증된 개발팀과 함께하세요</title>
     <meta name="description" content="17년 경력의 전문 개발팀. 웹/앱 개발, AI 솔루션을 빠르고 안정적으로 구축합니다.">
+    <script>
+    /* 방문 통계(Google 태그 관리자). 실제 사이트에서만 켜서 로컬 테스트가 섞이지 않게 한다 */
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){ dataLayer.push(arguments); }
+    if (location.hostname === 'joshua-sungeun-kim.github.io') {
+      gtag('js', new Date());
+      dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+      const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-M22JRPRB'; document.head.append(s);
+    }
+    </script>
     <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
     <style>
         :root {
@@ -274,6 +284,38 @@
         .portfolio-tech { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
         .portfolio-tech span { color: var(--gray-400); font-size: 12px; }
 
+        /* 게임 카드: 한 줄을 다 쓰는 대표 카드 */
+        .portfolio-card.game {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            color: inherit;
+        }
+        .portfolio-card.game.hidden { display: none; }
+        .portfolio-card.game .portfolio-image { height: 100%; min-height: 320px; }
+        .portfolio-card.game .portfolio-image img { object-position: 75% center; }
+        .portfolio-card.game .portfolio-content {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 40px;
+        }
+        .portfolio-card.game h3 { font-size: 28px; }
+        .portfolio-card.game p { font-size: 15px; line-height: 1.7; word-break: keep-all; }
+        .game-play {
+            margin-top: 24px;
+            padding: 12px 24px;
+            border-radius: 8px;
+            background: var(--primary);
+            color: var(--white);
+            font-size: 15px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        .portfolio-card.game:hover .game-play { background: var(--primary-dark); }
+        .portfolio-card.game:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+
         /* Process */
         .process { background: var(--gray-50); max-width: 100%; }
         .process-inner { max-width: 1200px; margin: 0 auto; }
@@ -334,6 +376,10 @@
             .stats-container { grid-template-columns: repeat(2, 1fr); }
             .process-grid { grid-template-columns: repeat(2, 1fr); }
             .portfolio-grid { grid-template-columns: 1fr; }
+            .portfolio-card.game { grid-template-columns: 1fr; }
+            .portfolio-card.game .portfolio-image { height: 210px; min-height: 0; }
+            .portfolio-card.game .portfolio-content { padding: 24px; }
+            .portfolio-card.game h3 { font-size: 22px; }
         }
     </style>
 </head>
@@ -438,6 +484,7 @@
         <!-- Filter Tabs -->
         <div class="filter-tabs">
             <button class="filter-tab active" data-filter="all">전체</button>
+            <button class="filter-tab" data-filter="game">Game</button>
             <button class="filter-tab" data-filter="ai">AI/ML</button>
             <button class="filter-tab" data-filter="ecommerce">E-Commerce</button>
             <button class="filter-tab" data-filter="mobility">Mobility</button>
@@ -449,6 +496,22 @@
         </div>
 
         <div class="portfolio-grid">
+            <!-- Game -->
+            <a class="portfolio-card game" data-category="game" href="david/">
+                <div class="portfolio-image">
+                    <img src="david-game.webp" alt="물매를 돌리며 골리앗과 마주 선 다윗" width="1280" height="720">
+                </div>
+                <div class="portfolio-content">
+                    <span class="portfolio-type">3D Web Game</span>
+                    <h3>목자, 다윗</h3>
+                    <p>양을 치던 소년 다윗이 되어 사자와 곰을 물리치고 골리앗과 맞서는 3D 액션 게임. 설치 없이 PC와 휴대폰 브라우저에서 바로 할 수 있습니다.</p>
+                    <div class="portfolio-tech">
+                        <span>Three.js</span><span>·</span><span>WebGL2</span><span>·</span><span>JavaScript</span>
+                    </div>
+                    <span class="game-play">게임 하기</span>
+                </div>
+            </a>
+
             <!-- AI/ML -->
             <div class="portfolio-card" data-category="ai">
                 <div class="portfolio-content">
@@ -790,6 +853,7 @@
             <a href="https://github.com/crom592" target="_blank">GitHub</a>
         </div>
         <p>© 2026 Joshua Solution. All rights reserved.</p>
+        <p>방문 통계를 위해 Google 애널리틱스와 쿠키를 사용합니다.</p>
     </footer>
 
     <script>

@@ -39,3 +39,5 @@ export const persist = () => { try { localStorage.setItem('david.save', JSON.str
 export const tasks = new Set();
 export const until = fn => new Promise(done => { const t = { tick: dt => { if (fn(dt)) { tasks.delete(t); done(); } } }; tasks.add(t); });
 export const wait = s => { let t = 0; return until(dt => (t += dt) >= s); };
+// 방문 통계에 진행 상황을 남긴다. 통계가 꺼진 곳에서는 아무 데도 보내지 않는다
+export const track = name => window.gtag?.('event', name);

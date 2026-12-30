@@ -6,6 +6,16 @@
 <meta name="claude:search" content="브라우저에서 바로 하는 3인칭 3D 액션 어드벤처 게임. 소년 다윗이 되어 흩어진 양을 모으고, 밤 골짜기에서 늑대와 곰과 사자를 물리치고, 엘라 골짜기에서 골리앗과 맞섭니다. 시편 23편과 사무엘상 17장을 바탕으로 한 크리스천 성경 게임으로, 물매 조준과 구르기 전투, 컷신이 있는 세 장으로 이루어져 있습니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1a120b">
+<script>
+/* 방문 통계(Google 태그 관리자). 실제 사이트에서만 켜서 로컬 테스트가 섞이지 않게 한다 */
+window.dataLayer = window.dataLayer || [];
+function gtag(){ dataLayer.push(arguments); }
+if (location.hostname === 'joshua-sungeun-kim.github.io') {
+  gtag('js', new Date());
+  dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+  const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-M22JRPRB'; document.head.append(s);
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap">
@@ -28,7 +38,7 @@
   <div id="prompt"></div><div id="tip"></div><div id="toast" role="status"></div>
 </div>
 <div id="stick"><div id="knob"></div></div>
-<div id="pad"><button data-k="aim">물매</button><button data-k="melee">지팡이</button><button data-k="dodge">구르기</button><button data-k="act">행동</button><button data-k="praise" id="padPraise">찬양</button><button data-k="pause" aria-label="일시정지">Ⅱ</button></div>
+<div id="pad"><button data-k="aim">물매</button><button data-k="melee">지팡이</button><button data-k="dodge">구르기</button><button data-k="jump">점프</button><button data-k="act">행동</button><button data-k="praise" id="padPraise">찬양</button><button data-k="pause" aria-label="일시정지">Ⅱ</button></div>
 
 <div id="lb1"></div><div id="lb2"></div>
 <div id="cap" aria-live="polite"><p id="capText"></p><span id="capRef"></span></div>
@@ -53,12 +63,12 @@
   <label>그래픽<select id="quality"><option value="auto">자동</option><option value="low">낮음</option><option value="medium">중간</option><option value="high">높음</option></select></label>
   <p class="note">풀의 밀도는 다음 장을 불러올 때부터 바뀝니다.</p><button class="back" data-do="back">돌아가기</button></div></section>
 <section class="screen sub" id="help"><div class="panel"><h2>조작법</h2>
-  <dl class="keys"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>이동</dd><dt><kbd>Shift</kbd></dt><dd>달리기</dd><dt>마우스, <kbd>방향키</kbd></dt><dd>시점</dd><dt>마우스 휠, <kbd>+</kbd><kbd>-</kbd></dt><dd>줌 (터치는 오른쪽 화면을 두 손가락으로 벌리거나 오므리기, 게임패드는 십자키 위아래)</dd><dt>왼쪽 버튼, <kbd>K</kbd></dt><dd>길게 눌러 물매 돌리기, 놓으면 던지기</dd><dt>오른쪽 버튼, <kbd>F</kbd></dt><dd>지팡이. 덮치는 순간 휘두르면 되받아칩니다</dd><dt><kbd>Space</kbd></dt><dd>구르기, 컷신 넘기기</dd><dt><kbd>E</kbd></dt><dd>양 부르기, 불 밝히기, 줍기</dd><dt><kbd>R</kbd></dt><dd>찬양: 회복하고 적을 물러서게 합니다</dd><dt><kbd>Tab</kbd></dt><dd>적 고정</dd></dl>
+  <dl class="keys"><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>이동</dd><dt><kbd>Space</kbd></dt><dd>점프. 골리앗이 땅을 울리면 뛰어넘으세요</dd><dt><kbd>Shift</kbd></dt><dd>달리기</dd><dt>마우스</dt><dd>시점 (<kbd>K</kbd>로 조준할 때는 방향키로도 겨냥)</dd><dt>마우스 휠, <kbd>+</kbd><kbd>-</kbd></dt><dd>줌 (터치는 오른쪽 화면을 두 손가락으로 벌리거나 오므리기, 게임패드는 십자키 위아래)</dd><dt>왼쪽 버튼, <kbd>K</kbd></dt><dd>길게 눌러 물매 돌리기, 놓으면 던지기</dd><dt>오른쪽 버튼, <kbd>F</kbd></dt><dd>지팡이. 덮치는 순간 휘두르면 되받아칩니다</dd><dt><kbd>Q</kbd></dt><dd>구르기</dd><dt><kbd>Enter</kbd></dt><dd>컷신 넘기기</dd><dt><kbd>E</kbd></dt><dd>양 부르기, 불 밝히기, 줍기</dd><dt><kbd>R</kbd></dt><dd>찬양: 회복하고 적을 물러서게 합니다</dd><dt><kbd>Tab</kbd></dt><dd>적 고정</dd></dl>
   <p class="note">휴대폰에서는 왼쪽을 끌어 이동하고 오른쪽을 끌어 둘러봅니다. 게임패드도 연결할 수 있습니다.</p><button class="back" data-do="back">돌아가기</button></div></section>
 <section class="screen sub" id="credits"><div class="panel"><h2>출처</h2>
   <p class="note">아래 동물 모델은 CC BY 4.0 라이선스로 공개된 작품이며, 뼈대와 털, 크기를 게임에 맞게 고쳤습니다.</p>
   <ul class="note"><li>사자: <a href="https://sketchfab.com/3d-models/631fb5815e4848a5b9529d99ebbf7051" target="_blank" rel="noopener">Lion animation</a>, dinomaster</li><li>곰: <a href="https://sketchfab.com/3d-models/95baabcbc8634f6dace4376767a6024e" target="_blank" rel="noopener">Grizzly Bear</a>, freddy1231</li><li>늑대: <a href="https://sketchfab.com/3d-models/1de9441cb0744c0d8459ce957b8d0a57" target="_blank" rel="noopener">Italian White Wolf</a>, sdpm</li><li>양: <a href="https://sketchfab.com/3d-models/67abff7459f34afca11e3effab62c761" target="_blank" rel="noopener">Sheep</a>, hendrikReyneke</li></ul>
-  <p class="note">하늘과 땅, 나무, 바위, 옷감: Poly Haven (CC0). 사람 모델: MakeHuman (CC0). 사람 움직임: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, NSF EIA-0196217 지원). 렌더링: three.js (MIT). 성경 본문: 개역한글(1961).</p><button class="back" data-do="back">돌아가기</button></div></section>
+  <p class="note">하늘과 땅, 나무, 바위, 옷감: Poly Haven (CC0). 사람 모델: MakeHuman (CC0). 사람 움직임: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, NSF EIA-0196217 지원). 렌더링: three.js (MIT). 성경 본문: 개역한글(1961).</p><p class="note">웹사이트에서는 방문자 수와 진행한 장을 알기 위해 Google 애널리틱스와 쿠키를 씁니다.</p><button class="back" data-do="back">돌아가기</button></div></section>
 <section class="screen" id="pause"><div class="panel"><h2>잠시 멈춤</h2><button class="main" data-do="resume">계속하기</button><button data-do="open" data-to="scroll">시편 두루마리와 은사</button><button data-do="open" data-to="opts">설정</button><button data-do="open" data-to="help">조작법</button><button data-do="restart">이 장 다시 시작</button><button data-do="title">처음 화면으로</button></div></section>
 <section class="screen" id="pick"><div class="wide"><h2 id="pickT"></h2><p id="pickS"></p><div id="pickL"></div></div></section>
 <section class="screen sub" id="scroll"><div class="panel"><h2>시편 두루마리</h2><div id="scrollL"></div><p class="note" id="scrollK"></p><button class="back" data-do="back">돌아가기</button></div></section>

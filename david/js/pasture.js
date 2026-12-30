@@ -78,7 +78,7 @@ async function practice() {
   await shot({ from: at(52, 17, 62), to: at(30, 10, 50), look: V(0, 2, 0), look2: V(0, 1, 12), dur: 7.5, fov: 48 });
   await shot({ from: rel(3.4, 2.2, 1.1), to: rel(2.6, 1.2, 1.5), look: rel(0, 0, 1.35), dur: 6.5, fov: 36, verse: [PSALM23[0], '시편 23:1'] });
   p.play = false; await shot({ from: rel(-3, -1.4, 1.9), to: rel(-4.6, -.8, 2.1), look: rel(6, 0, 1.2), dur: 4, fov: 50, say: ['다윗', '간밤 천둥에 놀라 여섯 마리가 흩어졌구나. 해가 지기 전에 모두 데려와야 해.'] });
-  endCine(Math.PI); G.marker = () => G.targets.find(j => !j.gone)?.pos;
+  endCine(Math.PI); G.marker = () => G.targets.find(j => !j.gone)?.pos; ui.toast(I.touch ? '점프와 구르기 버튼으로 몸을 풀어 보세요' : '방향키로 걷고, Space로 점프, Q로 구릅니다', 6);
   const round = async (spots, title, tip) => { G.targets = spots.map(([x, z]) => new Jar(x, z)); ui.goal(title, `항아리 0 / ${spots.length}`); ui.tip(tip); let k = 0; await until(() => { const n = G.targets.filter(j => j.gone).length; if (n !== k) { k = n; ui.sub(`항아리 ${n} / ${spots.length}`); } return n === spots.length; }); };
   say('나가기 전에 물매부터 손에 익혀 두자.'); await round([[11, 22], [14.5, 20], [18, 23]], '물매를 연습하세요', `${key('마우스 왼쪽', '물매')} 길게 눌러 돌리고, 놓으면 던집니다`);
   say('좋아. 이번에는 더 먼 것을.'); await round([[31, 25], [35, 19], [28, 8]], '먼 항아리를 맞히세요', '고리가 <em>금빛</em>일 때 놓으면 훨씬 강하게 날아갑니다'); ui.tip('');
