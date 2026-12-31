@@ -1,4 +1,4 @@
-// 음악은 WebAudio로 만들고, 효과음과 배경 소리는 녹음(assets/snd)을 쓴다. 녹음을 받기 전이나 받지 못했을 때는 합성음으로 낸다
+// 음악은 WebAudio로 만들고, 효과음과 배경 소리는 assets/snd의 파일을 쓴다. 파일을 받지 못했을 때만 합성음으로 낸다
 import { G, clamp, rand, dist2 } from './state.js';
 import { camera } from './engine.js';
 import { streamX, streamZ } from './world.js';
@@ -88,20 +88,23 @@ const S = {
   grace: t => { [62, 66, 69, 74, 78, 81, 86, 90].forEach((n, i) => I.harp(n, t + i * .06, .42, sfx)); for (const n of [62, 69, 74, 78]) I.choir(n, t, 1.8, .035); }, pick: t => [86, 90, 93].forEach((n, i) => I.harp(n, t + i * .07, .4, sfx)), fire: t => noise(t, .8, filt('lowpass', 900, .6, env(t, .1, .5, .9, sfx, .3))),
   shofar: t => { for (const [m, d, u] of [[57, .5, 0], [64, 1.7, .42]]) { const g = env(t + u, .06, .16, d, sfx, .9), f = filt('bandpass', 900, 1.1, g); for (const x of [-7, 6]) osc('sawtooth', hz(m), t + u, d * 1.2, f, x); } }, cheer: t => { for (let i = 0; i < 16; i++) { const u = t + rand(1); voice(u, rand(130, 280), rand(150, 300), rand(1, 2.2), .1, [[rand(600, 900), 4, 1], [rand(1000, 1500), 5, .7]], 0, .8); } noise(t, 3, filt('bandpass', 1100, .5, env(t, .6, .22, 3, sfx, .7))); }, ui: t => I.harp(81, t, .18, sfx),
 };
-export const audioNames = { moods: Object.keys(MOODS), sounds: Object.keys(S) };
+export const audioNames = { moods: Object.keys(MOODS), get sounds() { return [...new Set([...Object.keys(S), ...Object.keys(REC)])]; } };
 
-/* 녹음한 효과음: n 파일 개수, v 크기, r 재생 속도 범위(낮을수록 굵은 소리), f 다른 이름의 파일, send 울림, mix 합성음도 함께 */
+/* 효과음 파일: n 파일 개수, v 크기, r 재생 속도 범위(낮을수록 굵은 소리), f 다른 이름의 파일, s 파일이 없을 때 쓸 합성음, send 울림, mix 합성음도 함께 */
 const REC = {
   step: { n: 5, v: 0.11, r: [.9, 1.12], send: 0 }, splash: { n: 4, v: 0.2, r: [.9, 1.15] }, land: { n: 3, v: 0.75, r: [.9, 1.05] }, jump: { f: 'cloth', n: 3, v: 0.18, r: [1.05, 1.2] }, dodge: { f: 'cloth', n: 3, v: 0.26, r: [.75, .9] },
-  whirl: { f: 'air', n: 2, v: 0.1, r: [.6, .72] }, throw: { n: 1, v: .6, r: [1.25, 1.45] }, swing: { f: 'air', n: 2, v: 0.24, r: [.5, .62] }, hit: { n: 3, v: 1.4, r: [.9, 1.08] }, stone: { n: 5, v: 0.26, r: [1.1, 1.35] }, clang: { n: 3, v: 0.85, r: [.85, 1] }, parry: { f: 'wood', n: 3, v: .9, r: [.95, 1.1], mix: true },
-  hurt: { n: 3, v: 1.5, r: [.92, 1.05] }, slam: { n: 3, v: 1, r: [.6, .72], mix: true }, jar: { n: 3, v: .7, r: [.8, 1] }, baa: { n: 3, v: .5, r: [.9, 1.08] }, lamb: { f: 'baa', n: 3, v: .45, r: [1.3, 1.45] },
-  bark: { n: 3, v: 0.5, r: [.72, .82] }, growl: { n: 2, v: .6, r: [.62, .75] }, howl: { n: 2, v: .45, r: [.94, 1.04], send: .6 }, roar: { n: 3, v: 2, r: [.78, .9], send: .5 }, pick: { n: 1, v: .5, r: [1, 1.1], mix: true }, ui: { n: 1, v: 0.2, r: [1, 1.05] },
+  whirl: { n: 2, v: .11, r: [1.1, 1.25] }, throw: { f: 'loose', n: 3, v: .6, r: [.94, 1.06] }, swing: { n: 4, v: .2, r: [.94, 1.08] }, heavy: { f: 'swing', s: 'swing', n: 4, v: .4, r: [.6, .7] }, hit: { n: 2, v: 1.6, r: [.9, 1.1] }, stone: { n: 5, v: 0.26, r: [1.1, 1.35] }, clang: { n: 3, v: 0.85, r: [.85, 1] }, parry: { f: 'block', n: 3, v: 1.7, r: [.92, 1.02] },
+  slam: { n: 3, v: 2.2, r: [.85, 1] }, jar: { n: 3, v: .7, r: [.8, 1] }, fire: { f: 'ignite', n: 2, v: 1.3, r: [.95, 1.05] }, pebble: { s: 'stone', n: 3, v: .6, r: [.94, 1.08] }, pick: { n: 1, v: .5, r: [1, 1.1], mix: true }, ui: { n: 1, v: 0.2, r: [1, 1.05] },
+  hurt: { n: 4, v: 1.3, r: [.95, 1.04] }, shout: { n: 3, v: 1, r: [.68, .75], send: .4 }, grunt: { s: 'growl', n: 3, v: .8, r: [.66, .74] }, cheer: { n: 2, v: .45, r: [.97, 1.03], send: .1 }, shofar: { n: 2, v: .35, r: [.7, .74], send: .6 },
+  baa: { n: 4, v: .4, r: [.94, 1.06] }, lamb: { n: 3, v: .35, r: [.95, 1.06] }, howl: { n: 3, v: .4, r: [.94, 1.04], send: .6 },
+  wolfgrowl: { s: 'growl', n: 4, v: .7, r: [.95, 1.06] }, wolfsnarl: { s: 'bark', n: 4, v: .65, r: [.95, 1.06] }, wolfyelp: { s: 'bark', n: 3, v: .6, r: [.94, 1.05] },
+  beargrowl: { s: 'growl', n: 3, v: .8, r: [.92, 1.03] }, bearroar: { s: 'roar', n: 3, v: 1.8, r: [.92, 1.02], send: .35 }, liongrowl: { s: 'growl', n: 3, v: .8, r: [.94, 1.04] }, lionroar: { s: 'roar', n: 3, v: 2, r: [.94, 1.03], send: .45 },
 };
 const BEDS = ['birds', 'crickets', 'wind', 'fire', 'water', 'crowd'], buf = {}, bed = {};
 const fetchSound = async (file, key = file) => { try { const r = await fetch(new URL(`../assets/snd/${file}.mp3`, import.meta.url)); if (r.ok) buf[key] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* 합성음으로 대신한다 */ } };
 async function loadSounds() {
   const files = new Set(['heart0', 'owl0']); for (const k in REC) for (let i = 0; i < REC[k].n; i++) files.add((REC[k].f || k) + i);
-  await Promise.all([...files].map(f => fetchSound(f)));
+  await Promise.all([...files].map(f => fetchSound(f))); ready = true;
   for (const k of BEDS) { await fetchSound(k); if (!buf[k]) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = loopable(buf[k]); s.loop = true; g.gain.value = 0; s.connect(g).connect(sfx); s.start(); bed[k] = g; }
 }
 // 끝부분을 앞부분에 겹쳐 이음매가 들리지 않는 반복 음원으로 만든다
@@ -110,15 +113,17 @@ function loopable(b) {
   for (let c = 0; c < b.numberOfChannels; c++) { const a = b.getChannelData(c), d = o.getChannelData(c); d.set(a.subarray(0, n)); for (let i = 0; i < x; i++) { const t = i / x * Math.PI / 2; d[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); } }
   return o;
 }
-const last = {};
-function sample(name, v, at) {
+let ready = false; const last = {};
+function sample(name, v, at, who) {
   const R = REC[name]; if (!R) return false; let i = Math.floor(rand(R.n)); if (R.n > 1 && i === last[name]) i = (i + 1) % R.n; last[name] = i;
-  const b = buf[(R.f || name) + i]; if (!b) return false; one(b, R.v * v, rand(...R.r), at, R.send ?? .18); return true;
+  const b = buf[(R.f || name) + i]; if (!b) return false; const s = one(b, R.v * v, rand(...R.r) * (who?.kind === 'alpha' ? .88 : 1), at, R.send ?? .18); if (who) { hush(who); who.cry = s; } return true;
 }
 function one(b, v, rate = 1, at = null, send = .2) {
-  const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.(), w = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; w.gain.value = send * G.save.sfx; s.connect(g); g.connect(w).connect(wet);
-  if (p) { p.pan.value = side(at); g.connect(p).connect(sfx); } else g.connect(sfx); s.start();
+  const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.(), w = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; w.gain.value = send * G.save.sfx; const d = at && G.player ? Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z) : 0; s.connect(d > 6 ? filt('lowpass', 15000 * Math.exp((6 - d) / 16) + 900, .3, g) : g); g.connect(w).connect(wet);
+  if (p) { p.pan.value = side(at); g.connect(p).connect(sfx); } else g.connect(sfx); s.start(); return { s, g };
 }
+// 한 마리가 새로 울면 먼저 내던 울음은 끊는다
+function hush(who) { const c = who.cry; if (!c) return; c.g.gain.setTargetAtTime(0, ctx.currentTime, .04); c.s.stop(ctx.currentTime + .3); who.cry = null; }
 // 화면을 기준으로 소리가 왼쪽에서 나는지 오른쪽에서 나는지
 function side(at) { if (!at) return 0; const e = camera.matrixWorld.elements, x = at.x - e[12], z = at.z - e[14], d = Math.hypot(x, z) || 1; return clamp((x * e[0] + z * e[2]) / d * Math.min(1, d / 6) * .75, -.75, .75); }
 
@@ -133,7 +138,10 @@ function ambience() {
   if (G.player.hp > 0 && G.player.hp < G.player.max * .3) { if ((beat -= .2) <= 0 && buf.heart0) { beat = .95; one(buf.heart0, .8, 1, null, 0); } } else beat = 0;
   if (dark && fight === 1 && (owl -= .2) <= 0 && buf.owl0) { owl = rand(24, 50); one(buf.owl0, .16, rand(.92, 1.04), { x: p.x + rand(-20, 20), z: p.z + rand(-20, 20) }, .5); }
 }
-export function play(name, at) { if (!ctx || ctx.state !== 'running') return; const v = vol(at); if (v <= .02) return; if (name === 'cheer') cheer = 2.6; if (sample(name, v, at) && !REC[name].mix) return; S[name](ctx.currentTime + .005, v); }
+export function play(name, at, who) { if (!ctx || ctx.state !== 'running') return; const v = vol(at); if (v <= .02) return; if (name === 'cheer') cheer = 2.6; if (sample(name, v, at, who) && !REC[name].mix) return; if (REC[name] && !ready) return; S[REC[name]?.s || name](ctx.currentTime + .005, v); }
+// 짐승 울음: 종류마다 으르렁(growl), 달려들기(bite), 아픔(hurt), 포효(roar) 소리가 따로 있다
+const CRY = { wolf: { growl: 'wolfgrowl', bite: 'wolfsnarl', hurt: 'wolfyelp', roar: 'howl' }, bear: { growl: 'beargrowl', bite: 'bearroar', hurt: 'beargrowl', roar: 'bearroar' }, lion: { growl: 'liongrowl', bite: 'lionroar', hurt: 'liongrowl', roar: 'lionroar' } }; CRY.alpha = CRY.wolf;
+export const cry = (what, who) => play(CRY[who.kind][what], who.pos, who);
 
 // 수금 연주 놀이에서 직접 뜯는 소리
 export function pluck(m, v = .6) { if (ctx?.state === 'running') I.harp(m, ctx.currentTime + .002, v, sfx); }
