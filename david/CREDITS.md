@@ -18,9 +18,9 @@
 ## 생성한 소리
 아래 효과음은 ElevenLabs 효과음 모델(eleven_text_to_sound_v3)로 만들어 자르고 크기를 맞춘 것입니다. 실제 동물이나 사람을 녹음한 소리가 아닙니다.
 
-`baa`, `lamb`, `wolfgrowl`, `wolfsnarl`, `wolfyelp`, `howl`, `beargrowl`, `bearroar`, `liongrowl`, `lionroar`, `shout`, `grunt`, `hurt`, `cheer`, `shofar`, `block`, `slam`, `swing`, `whirl`, `loose`, `hit`, `pebble`, `ignite`
+`baa`, `lamb`, `wolfgrowl`, `wolfsnarl`, `wolfyelp`, `howl`, `beargrowl`, `bearroar`, `liongrowl`, `lionroar`, `shout`, `grunt`, `gfall`, `victory`, `cheer`, `shofar`, `block`, `slam`, `swing`, `whirl`, `loose`, `hit`, `pebble`, `ignite`
 
-- 목소리(`assets/snd/voice`): ElevenLabs 음성 합성(eleven_v4). 다윗은 Andre Bono, 골리앗은 Jang Ho, 이스라엘 병사는 Kang 음성을 썼습니다.
+- 목소리(`assets/snd/voice`): ElevenLabs 음성 합성(eleven_v4). 다윗은 Andre Bono, 골리앗은 게임용으로 직접 설계해 낮고 거칠게 가공한 음성, 이스라엘 병사는 Kang 음성을 썼습니다. 다윗이 맞을 때 내는 소리(`hurt`)도 다윗 음성입니다.
 - 배경음악(`assets/mus`): ElevenLabs 음악 모델(eleven_music_v2_5)로 만든 연주곡 7곡
 
 ## 모션캡처

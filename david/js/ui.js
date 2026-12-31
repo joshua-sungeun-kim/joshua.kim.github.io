@@ -9,7 +9,7 @@ const set = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
 let capT = 0, toastT = 0, chosen = null;
 document.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b && chosen) { const d = chosen; chosen = null; d(b.dataset.pick); } });
 export const ui = {
-  verse(text, ref, secs = 6) { set($('capText'), text); set($('capRef'), ref || ''); $('cap').className = 'on verse'; capT = secs; },
+  verse(text, ref, secs = 6) { set($('capText'), text); set($('capRef'), ref || ''); $('cap').className = 'on verse'; const d = speak(text); capT = Math.max(secs, d && d + .5); return d && d + .5; },
   say(who, text, secs = 4) { set($('capText'), text); set($('capRef'), who); $('cap').className = 'on talk'; const d = speak(text); capT = Math.max(secs, d && d + .5); return capT; },
   hush() { speak(''); $('cap').className = ''; capT = 0; },
   goal(t, sub = '') { set($('goalT'), t); set($('goalS'), sub); $('goal').classList.toggle('on', !!t); $('goal').animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 600 }); },
