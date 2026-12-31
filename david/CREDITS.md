@@ -12,6 +12,7 @@
 
 ## CC0
 - Poly Haven (https://polyhaven.com): 하늘, 땅 재질, 나무, 풀, 바위, 옷감과 금속 재질
+- 효과음과 배경 소리(`assets/snd`): Kenney, OpenGameArt, Freesound의 CC0 녹음을 모은 [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6에서 골라 사용
 - MakeHuman (http://www.makehumancommunity.org): 사람 모델의 바탕(다윗과 골리앗의 머리카락, 옷, 갑옷, 장신구는 직접 제작)
 
 ## 모션캡처

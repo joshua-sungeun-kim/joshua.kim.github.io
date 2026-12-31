@@ -1,5 +1,7 @@
-// 음원 파일 없이 WebAudio로 만드는 음악과 효과음
-import { G, clamp, rand } from './state.js';
+// 음악은 WebAudio로 만들고, 효과음과 배경 소리는 녹음(assets/snd)을 쓴다. 녹음을 받기 전이나 받지 못했을 때는 합성음으로 낸다
+import { G, clamp, rand, dist2 } from './state.js';
+import { camera } from './engine.js';
+import { streamX, streamZ } from './world.js';
 
 let ctx, master, music, sfx, wet, noiseBuf, harpBuf, wind, windGain;
 const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -15,7 +17,7 @@ export function startAudio() {
   const len = sr * 3, per = Math.round(sr / 220); harpBuf = ctx.createBuffer(1, len, sr); const h = harpBuf.getChannelData(0); let prev = 0;
   for (let i = 0; i < per; i++) { prev += ((Math.random() * 2 - 1) - prev) * .5; h[i] = prev; } for (let i = per; i < len; i++) h[i] = (h[i - per] + h[i - per + 1]) * .4985; harpBuf.rate = 220 / (sr / (per - .5));
   wind = ctx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true; const wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = .7; windGain = ctx.createGain(); windGain.gain.value = .05; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = .13; lg.gain.value = 220; lfo.connect(lg).connect(wf.frequency); lfo.start(); wind.connect(wf).connect(windGain).connect(sfx); wind.start();
-  setVolumes(); setInterval(schedule, 60);
+  setVolumes(); setInterval(schedule, 60); setInterval(ambience, 200); loadSounds();
 }
 export function setVolumes() { if (!ctx) return; music.gain.setTargetAtTime(G.save.music * .8, ctx.currentTime, .05); sfx.gain.setTargetAtTime(G.save.sfx, ctx.currentTime, .05); }
 export const suspendAudio = v => { if (ctx) v ? ctx.suspend() : ctx.resume(); };
@@ -87,7 +89,51 @@ const S = {
   shofar: t => { for (const [m, d, u] of [[57, .5, 0], [64, 1.7, .42]]) { const g = env(t + u, .06, .16, d, sfx, .9), f = filt('bandpass', 900, 1.1, g); for (const x of [-7, 6]) osc('sawtooth', hz(m), t + u, d * 1.2, f, x); } }, cheer: t => { for (let i = 0; i < 16; i++) { const u = t + rand(1); voice(u, rand(130, 280), rand(150, 300), rand(1, 2.2), .1, [[rand(600, 900), 4, 1], [rand(1000, 1500), 5, .7]], 0, .8); } noise(t, 3, filt('bandpass', 1100, .5, env(t, .6, .22, 3, sfx, .7))); }, ui: t => I.harp(81, t, .18, sfx),
 };
 export const audioNames = { moods: Object.keys(MOODS), sounds: Object.keys(S) };
-export function play(name, at) { if (!ctx || ctx.state !== 'running') return; const v = vol(at); if (v > .02) S[name](ctx.currentTime + .005, v); }
+
+/* 녹음한 효과음: n 파일 개수, v 크기, r 재생 속도 범위(낮을수록 굵은 소리), f 다른 이름의 파일, send 울림, mix 합성음도 함께 */
+const REC = {
+  step: { n: 5, v: 0.11, r: [.9, 1.12], send: 0 }, splash: { n: 4, v: 0.2, r: [.9, 1.15] }, land: { n: 3, v: 0.75, r: [.9, 1.05] }, jump: { f: 'cloth', n: 3, v: 0.18, r: [1.05, 1.2] }, dodge: { f: 'cloth', n: 3, v: 0.26, r: [.75, .9] },
+  whirl: { f: 'air', n: 2, v: 0.1, r: [.6, .72] }, throw: { n: 1, v: .6, r: [1.25, 1.45] }, swing: { f: 'air', n: 2, v: 0.24, r: [.5, .62] }, hit: { n: 3, v: 1.4, r: [.9, 1.08] }, stone: { n: 5, v: 0.26, r: [1.1, 1.35] }, clang: { n: 3, v: 0.85, r: [.85, 1] }, parry: { f: 'wood', n: 3, v: .9, r: [.95, 1.1], mix: true },
+  hurt: { n: 3, v: 1.5, r: [.92, 1.05] }, slam: { n: 3, v: 1, r: [.6, .72], mix: true }, jar: { n: 3, v: .7, r: [.8, 1] }, baa: { n: 3, v: .5, r: [.9, 1.08] }, lamb: { f: 'baa', n: 3, v: .45, r: [1.3, 1.45] },
+  bark: { n: 3, v: 0.5, r: [.72, .82] }, growl: { n: 2, v: .6, r: [.62, .75] }, howl: { n: 2, v: .45, r: [.94, 1.04], send: .6 }, roar: { n: 3, v: 2, r: [.78, .9], send: .5 }, pick: { n: 1, v: .5, r: [1, 1.1], mix: true }, ui: { n: 1, v: 0.2, r: [1, 1.05] },
+};
+const BEDS = ['birds', 'crickets', 'wind', 'fire', 'water', 'crowd'], buf = {}, bed = {};
+const fetchSound = async (file, key = file) => { try { const r = await fetch(new URL(`../assets/snd/${file}.mp3`, import.meta.url)); if (r.ok) buf[key] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* 합성음으로 대신한다 */ } };
+async function loadSounds() {
+  const files = new Set(['heart0', 'owl0']); for (const k in REC) for (let i = 0; i < REC[k].n; i++) files.add((REC[k].f || k) + i);
+  await Promise.all([...files].map(f => fetchSound(f)));
+  for (const k of BEDS) { await fetchSound(k); if (!buf[k]) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = loopable(buf[k]); s.loop = true; g.gain.value = 0; s.connect(g).connect(sfx); s.start(); bed[k] = g; }
+}
+// 끝부분을 앞부분에 겹쳐 이음매가 들리지 않는 반복 음원으로 만든다
+function loopable(b) {
+  const x = Math.floor(Math.min(1.2, b.duration / 4) * b.sampleRate), n = b.length - x, o = ctx.createBuffer(b.numberOfChannels, n, b.sampleRate);
+  for (let c = 0; c < b.numberOfChannels; c++) { const a = b.getChannelData(c), d = o.getChannelData(c); d.set(a.subarray(0, n)); for (let i = 0; i < x; i++) { const t = i / x * Math.PI / 2; d[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); } }
+  return o;
+}
+const last = {};
+function sample(name, v, at) {
+  const R = REC[name]; if (!R) return false; let i = Math.floor(rand(R.n)); if (R.n > 1 && i === last[name]) i = (i + 1) % R.n; last[name] = i;
+  const b = buf[(R.f || name) + i]; if (!b) return false; one(b, R.v * v, rand(...R.r), at, R.send ?? .18); return true;
+}
+function one(b, v, rate = 1, at = null, send = .2) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.(), w = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; w.gain.value = send * G.save.sfx; s.connect(g); g.connect(w).connect(wet);
+  if (p) { p.pan.value = side(at); g.connect(p).connect(sfx); } else g.connect(sfx); s.start();
+}
+// 화면을 기준으로 소리가 왼쪽에서 나는지 오른쪽에서 나는지
+function side(at) { if (!at) return 0; const e = camera.matrixWorld.elements, x = at.x - e[12], z = at.z - e[14], d = Math.hypot(x, z) || 1; return clamp((x * e[0] + z * e[2]) / d * Math.min(1, d / 6) * .75, -.75, .75); }
+
+// 장소와 시간에 맞는 배경 소리: 낮에는 새, 밤에는 풀벌레, 가까이 가면 들리는 냇물과 모닥불
+let beat = 0, owl = 25, cheer = 0;
+function ambience() {
+  if (ctx.state !== 'running' || !G.player) return; const p = G.player.pos, n = G.chapter, dark = n === 2 || G.night, dusk = mood === 'dusk', fight = mood === 'battle' || mood === 'boss' ? .45 : 1, near = (d, r) => clamp(1 - d / r) ** 2;
+  const fire = Math.min(99, ...(G.fires || []).filter(f => f.lit).map(f => dist2(f.pos, p))), water = n === 1 ? Math.abs(p.x - streamX(p.z)) : n === 3 ? Math.abs(p.z - streamZ(p.x)) : 99;
+  const to = { birds: n === 1 && !dark ? (dusk ? .1 : .32) : 0, crickets: dark ? .2 : dusk ? .1 : 0, wind: [0, .1, .3, .22][n] || 0, fire: near(fire, 13) * .8, water: near(water, 24) * .5, crowd: n !== 3 ? 0 : cheer > 0 ? .9 : G.over ? 0 : .1 }; cheer -= .2;
+  for (const k in bed) bed[k].gain.setTargetAtTime(to[k] * (k === 'fire' || k === 'crowd' ? 1 : fight), ctx.currentTime, k === 'crowd' && cheer > 0 ? .25 : .8); if (bed.wind) windGain.gain.setTargetAtTime(.012, ctx.currentTime, 1);
+  if (G.mode !== 'play') return;
+  if (G.player.hp > 0 && G.player.hp < G.player.max * .3) { if ((beat -= .2) <= 0 && buf.heart0) { beat = .95; one(buf.heart0, .8, 1, null, 0); } } else beat = 0;
+  if (dark && fight === 1 && (owl -= .2) <= 0 && buf.owl0) { owl = rand(24, 50); one(buf.owl0, .16, rand(.92, 1.04), { x: p.x + rand(-20, 20), z: p.z + rand(-20, 20) }, .5); }
+}
+export function play(name, at) { if (!ctx || ctx.state !== 'running') return; const v = vol(at); if (v <= .02) return; if (name === 'cheer') cheer = 2.6; if (sample(name, v, at) && !REC[name].mix) return; S[name](ctx.currentTime + .005, v); }
 
 // 수금 연주 놀이에서 직접 뜯는 소리
 export function pluck(m, v = .6) { if (ctx?.state === 'running') I.harp(m, ctx.currentTime + .002, v, sfx); }
