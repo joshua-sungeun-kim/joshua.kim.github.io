@@ -1,4 +1,5 @@
 // 건물과 소품을 재질별로 모아 합치는 도구. 재질 무늬는 실제 크기(미터)에 맞춰 입힌다
+import { onLang } from './lang.js';
 import { T, V, mat, seeded } from './land.js';
 import { M_ } from './assets.js';
 
@@ -31,8 +32,8 @@ export class Kit {
 export const glow = (parent, geo, hex, x = 0, y = 0, z = 0, base = 0x222222) => { const m = new T.Mesh(geo, mat(new T.MeshStandardMaterial({ color: base, emissive: hex, emissiveIntensity: 0, roughness: .35 }))); m.position.set(x, y, z); parent.add(m); return m; };
 // 캔버스에 그린 그림을 붙인 면
 export function panel(parent, w, h, pw, ph, draw, x = 0, y = 0, z = 0, o = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-  const m = new T.Mesh(new T.PlaneGeometry(pw, ph), mat(new T.MeshStandardMaterial({ map: t, roughness: o.rough ?? .6, ...(o.emit ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 } : {}), ...(o.alpha ? { transparent: true, alphaTest: .02 } : {}) }))); m.position.set(x, y, z); m.receiveShadow = true; m.userData.redraw = f => { f(g, w, h); t.needsUpdate = true; }; parent?.add(m); return m;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); let now = draw; const put = () => { g.clearRect(0, 0, w, h); g.save(); now(g, w, h); g.restore(); }; put(); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+  const m = new T.Mesh(new T.PlaneGeometry(pw, ph), mat(new T.MeshStandardMaterial({ map: t, roughness: o.rough ?? .6, ...(o.emit ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 } : {}), ...(o.alpha ? { transparent: true, alphaTest: .02 } : {}) }))); m.position.set(x, y, z); m.receiveShadow = true; m.userData.redraw = f => { now = f; put(); t.needsUpdate = true; }; onLang(() => { put(); t.needsUpdate = true; }); parent?.add(m); return m;
 }
 export const back = x => { const c = 1.7; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };   // 살짝 넘쳤다 돌아오는 움직임
 /* 연기, 불꽃, 물방울: 부드러운 알갱이. each(i, t)가 [x, y, z, 크기, r, g, b, 투명도]를 돌려준다 */

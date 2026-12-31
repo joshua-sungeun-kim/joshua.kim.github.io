@@ -1,5 +1,5 @@
 // 여정에 나오는 글. 이력서에 적힌 내용만 쓰고, 연봉·연락처·고객사 이름처럼 공개하면 안 되는 정보는 넣지 않는다
-// t: 길 위의 위치(0~1), side: 길의 어느 쪽에 놓을지(1/-1), ride: 이 구간에서 타는 것, fix: 직접 고쳐 볼 문제들
+// t: 길 위의 위치(0~1), side: 길의 어느 쪽에 놓을지(1/-1), ride: 이 구간에서 타는 것, fix: 직접 고쳐 볼 문제들, en: 영어 글(없는 항목은 위의 값을 그대로 쓴다)
 export const STOPS = [
   {
     id: 'tent', t: .045, side: 1, ride: 0, years: '2009–2012', name: '텐비트', role: '개발 대리', place: '비 새는 천막',
@@ -9,6 +9,7 @@ export const STOPS = [
     also: '교보문고 기업 도서구매, 영풍문고 인터넷서점, SK브로드밴드 연체관리 시스템',
     tech: 'Java, JSP, Oracle, WebSquare 2',
     task: '천막에 난 구멍을 꿰매 보세요', fix: ['구멍 꿰매기', '구멍 꿰매기', '구멍 꿰매기'],
+    en: { name: "TenBit", role: "Assistant Manager", lead: "I majored in Japanese language and literature, earned my Java certification (SCJP) in 2009, and started as a developer at my first company.", hard: "I had to build tablet screens for insurance applications on an early release of a brand-new development tool, WebSquare 2. The tool had many bugs, and each pre-contract notice screen was being built by hand.", solve: "I documented the bugs and missing features and asked the vendor for improvements, which were built into the product itself. I also reworked the notice screens so that changing the data was enough to show the right one.", also: "Kyobo Book Centre corporate book purchasing, Youngpoong Bookstore online store, SK Broadband overdue-account system", task: "Patch the holes in the tent", fix: ["Patch the hole", "Patch the hole", "Patch the hole"] },
   },
   {
     id: 'cabin', t: .15, side: -1, ride: 1, years: '2012–2017', name: '포스켄', role: '장기파트 과장', place: '종이가 쌓인 오두막',
@@ -17,6 +18,7 @@ export const STOPS = [
     also: 'LIG손해보험 모바일 청약·전자서명, KB손해보험 기간계 장기청약 시스템',
     tech: 'Java, Proframe, WebSquare 2, XPLATFORM, Oracle',
     task: '쌓인 청약서를 태블릿으로 옮겨 보세요', fix: ['서류 옮기기', '서류 옮기기', '서명 받기'],
+    en: { name: "Poscen", role: "Manager, Long-Term Insurance Team", hard: "Insurance applications had to move to mobile. Signatures had to be captured on a phone and stored safely, and every device had a different screen. After that I took on a long-term insurance system with complex calculations.", solve: "I designed and built the mobile application flow and e-signature. Signatures are captured, encrypted and stored, and the screens fit each device. I went on to develop and run the long-term insurance system for more than four years, cleaning up its calculation logic.", also: "LIG Insurance mobile application and e-signature, KB Insurance core long-term policy system", task: "Move the stacked forms onto the tablet", fix: ["Move the papers", "Move the papers", "Capture the signature"] },
   },
   {
     id: 'works', t: .255, side: 1, ride: 1, years: '2018–2020', name: '핀솔정보', role: '과장', place: '배관이 엉킨 공방',
@@ -25,6 +27,7 @@ export const STOPS = [
     also: 'KB손해보험 영업지원 고도화, 신한생명·오렌지라이프 통합 분석',
     tech: 'Java, Spring, 전자정부프레임워크, Oracle, PL/SQL',
     task: '제각각 뻗은 배관 50개를 하나로 모아 보세요', fix: ['배관 모으기', '배관 모으기', '배관 모으기', '배관 모으기'],
+    en: { name: "FinSol Info", role: "Manager", hard: "In the next-generation system for the Korean Public Officials Benefit Association, more than 50 interest-calculation procedures were scattered around. One change to a rate or a product meant fixing many places separately.", solve: "I redesigned the 50-odd calculations as a single service and merged the simulation with the live payment calculation, so one change now applies everywhere.", also: "KB Insurance sales support enhancement, Shinhan Life and Orange Life integration analysis", tech: "Java, Spring, eGovFrame, Oracle, PL/SQL", task: "Bring 50 stray pipes together into one", fix: ["Join the pipes", "Join the pipes", "Join the pipes", "Join the pipes"] },
   },
   {
     id: 'bank', t: .355, side: -1, ride: 2, years: '2020–2021', name: '지티이노비젼', role: '부장', place: '시계가 어긋난 은행',
@@ -32,6 +35,7 @@ export const STOPS = [
     solve: '빠진 경우를 찾아 개선안을 냈고, 받아들여져 기획이 수정됐습니다. 고친 내용으로 인터넷뱅킹과 모바일 화면을 개발했습니다.',
     tech: 'Java, Struts, JSP, Sybase, MyBatis',
     task: '어긋난 시계를 맞춰 보세요', fix: ['시간 맞추기', '시간 맞추기', '시간 맞추기'],
+    en: { name: "GT Innovision", role: "Department Head", hard: "While building Woori Bank's remote expert consultation screens, I found that appointment times did not line up and that the design had missed cases even the business team was unaware of.", solve: "I worked out the missing cases and proposed a fix. It was accepted and the requirements were changed, and I built the internet and mobile banking screens to match.", task: "Set the clocks that disagree", fix: ["Set the time", "Set the time", "Set the time"] },
   },
   {
     id: 'scale', t: .455, side: 1, ride: 2, years: '2021', name: '피어테크', role: '개발본부 팀장', place: '기울어진 거래소',
@@ -39,6 +43,7 @@ export const STOPS = [
     solve: '거래 로직을 분석해 매칭 오류를 고치고 재발을 막았습니다. Cosmos SDK를 뜯어보고 대응 모듈을 만들어 스테이킹을 다시 열었고, 밀린 리워드는 모두 회수했습니다.',
     tech: 'Node.js, Cosmos SDK, gRPC, Kafka, Redis',
     task: '저울을 바로잡고 멈춘 물레방아를 돌려 보세요', fix: ['매칭 오류 고치기', '주문 전략 맞추기', '물레방아 돌리기'],
+    en: { name: "PeerTech", role: "Department Head, Development", hard: "The bot that supplied liquidity to the exchange broke, throwing buying and selling out of balance. The staking service was also down because it had missed the Cosmos Hub v4 upgrade.", solve: "I analyzed the trading logic, fixed the matching errors and added safeguards. I dug into the Cosmos SDK, built a compatibility module to bring staking back, and recovered all of the delayed rewards.", task: "Level the scale and turn the stopped waterwheel", fix: ["Fix the matching error", "Tune the order strategy", "Turn the waterwheel"] },
   },
   {
     id: 'mint', t: .555, side: -1, ride: 3, years: '2021–2022', name: '비브릭', role: '에셋발행본부 팀장', place: '불 꺼진 주조소',
@@ -46,6 +51,7 @@ export const STOPS = [
     solve: '팀장으로 기획과 설계, 개발, 운영을 총괄했습니다. 자체 토큰을 발행하고 스마트 컨트랙트와 유동성 풀, 이용자 대시보드를 만들었습니다.',
     tech: 'Rust, Solana SDK, PostgreSQL, AWS',
     task: '화로에 불을 붙이고 주화를 찍어 보세요', fix: ['불 붙이기', '주화 찍기', '주화 찍기'],
+    en: { name: "BeBrick", role: "Department Head, Asset Issuance", hard: "We had to build a new financial system on the Solana blockchain, from token issuance to deposits, staking and profit sharing.", solve: "I led planning, design, development and operations. We issued our own token and built the smart contracts, the liquidity pool and the user dashboard.", task: "Light the furnace and strike the coins", fix: ["Light the fire", "Strike a coin", "Strike a coin"] },
   },
   {
     id: 'hall', t: .655, side: 1, ride: 3, years: '2022–2024', name: '주스', role: '서비스개발본부 본부장', place: '조용한 음악당',
@@ -53,6 +59,7 @@ export const STOPS = [
     solve: '구역별로 재생과 음량, 일정을 따로 다루는 멀티존 시스템을 만들고 소프트웨어 저작 등록을 마쳤습니다. 리라는 악보와 음원을 만들고 사고파는 서비스로 설계부터 출시까지 이끌었습니다.',
     tech: 'Python, Django, Next.js, PostgreSQL, WebSocket',
     task: '구역마다 다른 음악을 켜 보세요', fix: ['1구역 켜기', '2구역 켜기', '3구역 켜기', '4구역 켜기'],
+    en: { name: "Juice", role: "Head of Service Development", hard: "At the new KT headquarters, a single device had to play different music in each zone. The AI music platform “Re:La” had to start from nothing.", solve: "I built a multi-zone system that controls playback, volume and schedules per zone, and registered its software copyright. I led Re:La, a service for creating and trading sheet music and audio, from design to launch.", task: "Turn on different music in each zone", fix: ["Turn on zone 1", "Turn on zone 2", "Turn on zone 3", "Turn on zone 4"] },
   },
   {
     id: 'market', t: .76, side: -1, ride: 3, years: '2024–2025', name: '하이브파이브', role: '개발 총괄', place: '무너진 시장',
@@ -61,6 +68,7 @@ export const STOPS = [
     also: 'SPC그룹 섹타나인 ‘올닷’ 렌탈 문의 연동',
     tech: 'Next.js, Django, Sanity.io, AWS Amplify, Docker',
     task: '무너진 가게를 다시 세워 보세요', fix: ['화면 세우기', '서버 세우기', '콘텐츠 세우기', '배포 세우기'],
+    en: { name: "HiveFive", role: "Head of Development", hard: "Batong Market had been outsourced overseas. It was poorly built and often unstable, to the point where patching it was no longer practical.", solve: "After looking into the causes, we decided to rebuild from scratch. I redesigned the frontend, the server, content management and deployment, and 2,000 members signed up after the relaunch.", also: "Rental inquiry integration with “Alldot” by Sector Nine (SPC Group)", task: "Put the fallen stalls back up", fix: ["Raise the frontend", "Raise the server", "Raise the content", "Raise the deployment"] },
   },
   {
     id: 'charge', t: .87, side: 1, ride: 4, years: '2025–', name: '아우토크립트', role: '개발 리드', place: '충전기를 기다리는 충전소',
@@ -68,6 +76,7 @@ export const STOPS = [
     solve: '충전기처럼 통신하는 시뮬레이터(OCPP)를 직접 만들어 기기가 오기 전에 먼저 시험했습니다. 충전기 7만 대까지 관리하도록 클라우드 구조를 설계하고, 여러 나라의 협력사와 영어로 개발을 조율했습니다.',
     tech: 'Python, FastAPI, Vue.js 3, PostgreSQL, Azure AKS, OCPP 2.0.1',
     task: '진짜 충전기가 오기 전에 가상 충전기를 켜 보세요', fix: ['가상 충전기 켜기', '가상 충전기 켜기', '가상 충전기 켜기'],
+    en: { name: "AutoCrypt", role: "Development Lead", hard: "I took on a charger management system for an overseas electric vehicle maker, but the chargers it depended on were at risk of running late. Without the hardware there was nothing to test against.", solve: "I built a simulator that talks like a real charger (OCPP), so we could test before the hardware arrived. I designed the cloud architecture to manage up to 70,000 chargers and coordinated development in English with partners in several countries.", task: "Switch on virtual chargers before the real ones arrive", fix: ["Start a virtual charger", "Start a virtual charger", "Start a virtual charger"] },
   },
   {
     id: 'home', t: .985, side: -1, ride: 4, years: '지금', name: '언덕 위 집', role: '풀스택 개발자, 개발 리드', place: '언덕 위 집',
@@ -75,6 +84,9 @@ export const STOPS = [
     solve: '화면부터 서버와 데이터베이스, 클라우드까지 직접 만들고, 팀을 이끌고, 멈춘 프로젝트를 되살립니다. 다음 길도 그렇게 걷고 있습니다.',
     tech: 'Python, TypeScript, Java, Next.js, Vue.js, AWS, Azure, Kubernetes',
     task: '망원경으로 걸어온 길을 돌아보세요', fix: ['망원경 보기'],
+    en: { years: "Now", name: "House on the Hill", role: "Full-stack Developer, Development Lead", lead: "The road that began in a leaking tent has come this far. Through insurance, banking, blockchain, music, shopping and electric vehicles, what I have done most is get broken things working again.", solve: "I build everything from the interface to the server, database and cloud, lead teams, and bring stalled projects back to life. The next road will be the same.", task: "Look back down the road through the telescope", fix: ["Look through the telescope"] },
   },
 ];
-export const RIDES = ['걸어서', '자전거', '스쿠터', '작은 차', '전기차'];
+export const RIDES = [['', ''], ['자전거를 얻었습니다', 'You got a bicycle'], ['스쿠터를 얻었습니다', 'You got a scooter'], ['작은 차를 얻었습니다', 'You got a small car'], ['전기차를 얻었습니다', 'You got an electric car']];
+// 여행자의 장비: [이 위치(0~1)를 지나면 갖춤, 한국어 안내, 영어 안내]. 조각은 rider.js의 PIECE가 고른다
+export const GEAR = [[0, '', ''], [.24, '작업 장갑과 공구 벨트를 갖췄습니다', 'Gloves and a tool belt'], [.44, '가죽 조끼와 고글을 갖췄습니다', 'A leather vest and goggles'], [.64, '하네스와 무릎 보호대를 갖췄습니다', 'A harness and knee guards'], [.855, '동력 배낭을 갖췄습니다', 'A power pack']];

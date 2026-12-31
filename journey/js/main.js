@@ -1,7 +1,8 @@
 // 시작, 조작, 이동, 고치기, 지도, 카메라
 import { T, V, U, ground, roadAt, roadDir, nearRoad, roadLen, prog, landColor, clamp, lerp, smooth, damp, angleTo } from './land.js';
-import { STOPS, RIDES } from './data.js';
+import { STOPS, RIDES, GEAR } from './data.js';
 import * as snd from './sound.js';
+import { lang, tr, of, onLang, setLang } from './lang.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -9,18 +10,26 @@ const track = (event, p) => window.dataLayer?.push({ event, ...p });
 const LAST = STOPS.length - 1, KEY = 'journey.fixed', manual = new URLSearchParams(location.search).has('test');
 
 /* 글로 읽기: 3D를 쓰지 못해도 모든 내용을 볼 수 있다 */
-$('readBody').innerHTML = STOPS.map(s => `<section><h3>${esc(s.name)}<small>${esc(s.years)}, ${esc(s.role)}</small></h3>${s.lead ? `<p>${esc(s.lead)}</p>` : ''}${s.hard ? `<h4>어려웠던 점</h4><p>${esc(s.hard)}</p>` : ''}<h4>${s.hard ? '해결한 방법' : '지금 하는 일'}</h4><p>${esc(s.solve)}</p>${s.also ? `<p class="meta">함께 한 일: ${esc(s.also)}</p>` : ''}<p class="meta">쓴 기술: ${esc(s.tech)}</p></section>`).join('');
+const HARD = () => tr('어려웠던 점', 'The problem'), SOLVE = s => s.hard ? tr('해결한 방법', 'How I solved it') : tr('지금 하는 일', 'What I do now'), ALSO = s => s.also ? `<p class="meta">${tr('함께 한 일', 'Also worked on')}: ${esc(s.also)}</p>` : '', TECH = s => `<p class="meta">${tr('쓴 기술', 'Built with')}: ${esc(s.tech)}</p>`;
+/* 화면 글: HTML에는 한국어를 두고 영어는 data-en에 둔다 */
+function words() {
+  document.documentElement.lang = lang; document.title = tr('조슈아 솔루션의 여행', 'The Joshua Solution Journey');
+  for (const e of document.querySelectorAll('[data-en]')) { e.dataset.ko ??= e.innerHTML; e.innerHTML = tr(e.dataset.ko, e.dataset.en); } for (const e of document.querySelectorAll('[data-en-label]')) { e.dataset.koLabel ??= e.getAttribute('aria-label'); e.setAttribute('aria-label', tr(e.dataset.koLabel, e.dataset.enLabel)); }
+  $('btnLang').textContent = tr('EN', '한국어'); $('btnLang').lang = tr('en', 'ko'); $('btnLang').setAttribute('aria-label', tr('Switch to English', '한국어로 바꾸기')); $('btnSound').textContent = $('btnSound').getAttribute('aria-pressed') === 'true' ? tr('소리 켜짐', 'Sound on') : tr('소리 꺼짐', 'Sound off');
+  $('readBody').innerHTML = STOPS.map(of).map(s => `<section><h3>${esc(s.name)}<small>${esc(s.years)}, ${esc(s.role)}</small></h3>${s.lead ? `<p>${esc(s.lead)}</p>` : ''}${s.hard ? `<h4>${HARD()}</h4><p>${esc(s.hard)}</p>` : ''}<h4>${SOLVE(s)}</h4><p>${esc(s.solve)}</p>${ALSO(s)}${TECH(s)}</section>`).join('');
+}
+words(); onLang(words); $('btnLang').onclick = () => { setLang(tr('en', 'ko')); track('journey_lang', { lang }); };
 let readFrom; const read = v => { if (v) readFrom = document.activeElement; $('read').hidden = !v; if (v) { snd.hush(); $('readClose').focus(); } else readFrom?.focus?.(); };
 $('btnRead').onclick = $('read2').onclick = () => { read(true); track('journey_read'); }; $('readClose').onclick = () => read(false);
 
 /* 불러오기 */
 let E, A, W, R, PLACES, sign; const fail = (m, e) => { $('go').textContent = m; read(true); throw e; };
-try { E = await import('./engine.js'); } catch (e) { fail('이 브라우저에서는 3D를 볼 수 없습니다', e); }
+try { E = await import('./engine.js'); } catch (e) { fail(tr('이 브라우저에서는 3D를 볼 수 없습니다', 'This browser cannot show 3D'), e); }
 const { scene, cam, renderer, tier } = E;
 try {
   [A, W, R, { PLACES, sign }] = await Promise.all([import('./assets.js'), import('./world.js'), import('./rider.js'), import('./places.js')]);
-  await Promise.all([A.need(E.touch, f => { $('go').textContent = `길을 만드는 중 ${Math.round(f * 100)}%`; }), Promise.race([Promise.all([document.fonts.load('40px "Do Hyeon"', '가0'), document.fonts.load('700 15px "Pretendard J"', '가0')]).catch(() => {}), new Promise(r => setTimeout(r, 4000))])]);
-} catch (e) { fail('불러오지 못했습니다. 새로고침해 주세요', e); }
+  await Promise.all([A.need(E.touch, f => { $('go').textContent = `${tr('길을 만드는 중', 'Building the road')} ${Math.round(f * 100)}%`; }), Promise.race([Promise.all([document.fonts.load('40px "Do Hyeon"', '가0'), document.fonts.load('700 15px "Pretendard J"', '가0')]).catch(() => {}), new Promise(r => setTimeout(r, 4000))])]);
+} catch (e) { fail(tr('불러오지 못했습니다. 새로고침해 주세요', 'Could not load. Please refresh the page'), e); }
 const RING = new T.RingGeometry(.44, .6, 40).rotateX(-Math.PI / 2), RM = new T.MeshBasicMaterial({ color: 0xffc531, fog: false, transparent: true, depthWrite: false });
 const breathe = () => new Promise(r => setTimeout(r, 0)); await breathe(); R.initClips(); const world = W.build(); await breathe();
 
@@ -77,11 +86,11 @@ function finish(spot) {
   if (spot.i === LAST) startTour(); else if (here === spot && !calm) shot = { spot, f: 0, from: cam.position.clone(), q: cam.quaternion.clone() };
 }
 function card(spot) {
-  const c = $('card'), s = spot?.s; if (!spot) { c.hidden = true; return; } const n = spot.fixed.filter(Boolean).length, all = n === spot.fixed.length, nx = STOPS[spot.i + 1];
-  const hard = s.hard ? `<h3>어려웠던 점</h3><p>${esc(s.hard)}</p>` : '', small = innerWidth <= 860;
+  const c = $('card'), s = spot && of(spot.s); if (!spot) { c.hidden = true; return; } const n = spot.fixed.filter(Boolean).length, all = n === spot.fixed.length, nx = STOPS[spot.i + 1] && of(STOPS[spot.i + 1]);
+  const hard = s.hard ? `<h3>${HARD()}</h3><p>${esc(s.hard)}</p>` : '', small = innerWidth <= 860;
   c.classList.toggle('min', small && !all); c.innerHTML = `<header><h2>${esc(s.name)}</h2><p>${esc(s.years)}, ${esc(s.role)}</p></header>${all ? '' : `<div class="task">${esc(s.task)}<span>${spot.fixed.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></div>`}<div class="b">${all
-    ? `<h3>${s.hard ? '해결한 방법' : '지금 하는 일'}</h3><p>${esc(s.solve)}</p>${hard}${s.lead ? `<p>${esc(s.lead)}</p>` : ''}${s.also ? `<p class="meta">함께 한 일: ${esc(s.also)}</p>` : ''}<p class="meta">쓴 기술: ${esc(s.tech)}</p>`
-    : `${s.lead ? `<p>${esc(s.lead)}</p>` : ''}${hard}`}</div><footer>${all ? (nx ? `<button class="next" type="button" data-go="${spot.i + 1}">다음 장소로: ${esc(nx.name)}</button>` : '<a class="next" href="../#contact">함께 일하기</a><button class="skip" type="button" data-tour>걸어온 길 다시 보기</button>') : `<button class="skip" type="button" data-solve>${s.hard ? '고치지 않고 해결한 방법 보기' : '바로 보기'}</button>`}</footer>`;
+    ? `<h3>${SOLVE(s)}</h3><p>${esc(s.solve)}</p>${hard}${s.lead ? `<p>${esc(s.lead)}</p>` : ''}${ALSO(s)}${TECH(s)}`
+    : `${s.lead ? `<p>${esc(s.lead)}</p>` : ''}${hard}`}</div><footer>${all ? (nx ? `<button class="next" type="button" data-go="${spot.i + 1}">${tr('다음 장소로', 'Next stop')}: ${esc(nx.name)}</button>` : `<a class="next" href="../#contact">${tr('함께 일하기', 'Work with me')}</a><button class="skip" type="button" data-tour>${tr('걸어온 길 다시 보기', 'See the road again')}</button>`) : `<button class="skip" type="button" data-solve>${s.hard ? tr('고치지 않고 해결한 방법 보기', 'Skip to how I solved it') : tr('바로 보기', 'Skip ahead')}</button>`}</footer>`;
   c.hidden = false; c.scrollTop = 0;
 }
 $('card').onclick = e => { const b = e.target.closest('button'); if (!b) { if (innerWidth <= 860 && !e.target.closest('a')) $('card').classList.toggle('min'); return; } if (b.dataset.go) go(+b.dataset.go); else if ('solve' in b.dataset) solveAll(here); else if ('tour' in b.dataset) startTour(); view.focus({ preventScroll: true }); };
@@ -92,12 +101,12 @@ function start() {
 }
 function go(i, t) {
   endTour(); shot = null; snd.hush(); document.body.classList.remove('mapon'); const s = spots[i], to = s ? s.s.t : t; if (s) snd.ready(s.s.id); if (calm) return s ? warp(i) : warpTo(roadAt(t), look.yaw);
-  const from = nearRoad(me.pos.x, me.pos.z).t, len = Math.abs(to - from) * roadLen; trip = { from, to, end: s ? s.arrive : roadAt(to), face: s?.face, a: me.pos.clone(), f: 0, dur: clamp(len / 34, 2, 10) };
+  const from = nearRoad(me.pos.x, me.pos.z).t, len = Math.abs(to - from) * roadLen; trip = { from, to, end: s ? s.arrive : roadAt(to), face: s?.face, a: me.pos.clone(), f: 0, dur: clamp(len / 13, 4, 30) };
 }
 function warpTo(p, yaw) { trip = shot = null; endTour(); snd.hush(); document.body.classList.remove('mapon'); const run = () => { me.pos.copy(p); me.yaw = look.yaw = yaw; look.pitch = .2; me.v = me.lift = me.vy = 0; me.turn = undefined; focus = null; }; if (calm) return run(); $('fade').classList.add('on'); setTimeout(() => { run(); $('fade').classList.remove('on'); }, 320); }
 const warp = i => { snd.ready(STOPS[i].id); warpTo(spots[i].arrive, spots[i].face); track('journey_jump', { place: STOPS[i].id }); };
 
-function startTour() { shot = null; if (calm) { U.uCol.value = 1; toast('걸어온 길의 색이 모두 돌아왔습니다'); return; } trip = null; tour = { f: 0, from: cam.position.clone(), q: cam.quaternion.clone() }; $('card').hidden = true; document.body.classList.add('tour'); toast('화면을 누르면 멈춥니다'); }
+function startTour() { shot = null; if (calm) { U.uCol.value = 1; toast(tr('걸어온 길의 색이 모두 돌아왔습니다', 'All the color has returned to the road')); return; } trip = null; tour = { f: 0, from: cam.position.clone(), q: cam.quaternion.clone() }; $('card').hidden = true; document.body.classList.add('tour'); toast(tr('화면을 누르면 멈춥니다', 'Tap the screen to stop')); }
 function endTour() { if (!tour) return; tour = null; document.body.classList.remove('tour'); focus = null; if (here) card(here); }
 
 let toastT; function toast(s) { const e = $('toast'); e.textContent = s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2800); }
@@ -114,13 +123,17 @@ function drawMap() {
   [...$('pins').children].forEach((b, i) => { const q = at(STOPS[i].pos); b.style.left = q[0] + 'px'; b.style.top = q[1] + 'px'; });
 }
 const at = p => [mr.x + (p.x + MX) * mr.sc, mr.y + (p.z - MZ0) * mr.sc];
-$('pins').innerHTML = STOPS.map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.name)}" aria-label="길 따라가기: ${esc(s.name)}">${i + 1}</button>`).join('');
-$('list').innerHTML = STOPS.map((s, i) => `<li><button type="button" data-i="${i}" aria-label="바로 가기: ${esc(s.name)}"><b></b><small>${esc(s.years.slice(0, 4))}</small>${esc(s.name)}</button></li>`).join('');
+function places() {
+  $('pins').innerHTML = STOPS.map(of).map((s, i) => `<button type="button" data-i="${i}" title="${esc(s.name)}" aria-label="${tr('길 따라가기', 'Follow the road to')}: ${esc(s.name)}">${i + 1}</button>`).join('');
+  $('list').innerHTML = STOPS.map(of).map((s, i) => `<li><button type="button" data-i="${i}" aria-label="${tr('바로 가기', 'Jump to')}: ${esc(s.name)}"><b>${i + 1}</b><small>${esc(s.years.slice(0, 4))}</small>${esc(s.name)}</button></li>`).join('');
+}
+places(); onLang(() => { places(); list(); drawMap(); snd.hush(); if (here && !tour) card(here); if (mode === 'intro' && !$('go').disabled) $('go').textContent = GO(); });
+const GO = () => tr('2009년으로 출발', 'Start in 2009');
 function list() { for (const box of ['pins', 'list']) $(box).querySelectorAll('button').forEach((b, i) => { b.classList.toggle('done', spots[i].done); b.classList.toggle('here', spots[i] === here); }); }
 $('mapBox').onclick = e => { const b = e.target.closest('button'); if (b) return go(+b.dataset.i); const r = $('mapBox').getBoundingClientRect(), x = (e.clientX - r.left - mr.x) / mr.sc - MX, z = (e.clientY - r.top - mr.y) / mr.sc + MZ0; go(-1, clamp(nearRoad(x, z).t, .004, .998)); };
 $('list').onclick = e => { const b = e.target.closest('button'); if (b) { warp(+b.dataset.i); view.focus({ preventScroll: true }); } };
 $('mapOpen').onclick = () => { document.body.classList.add('mapon'); drawMap(); }; $('mapClose').onclick = () => document.body.classList.remove('mapon');
-$('btnSound').onclick = e => { const v = snd.toggle(); e.currentTarget.textContent = v ? '소리 켜짐' : '소리 꺼짐'; e.currentTarget.setAttribute('aria-pressed', v); };
+$('btnSound').onclick = e => { const v = snd.toggle(); e.currentTarget.setAttribute('aria-pressed', v); e.currentTarget.textContent = v ? tr('소리 켜짐', 'Sound on') : tr('소리 꺼짐', 'Sound off'); };
 
 /* 매 프레임 */
 let focus = null, lift = 0, side = 0, stepN = 0; const SPEED = [3.4, 8, 11, 15, 20], tmp = V(), eye = V(), aim = V(), q0 = new T.Quaternion(), box = V();
@@ -131,8 +144,8 @@ function step(dt) {
   let near = null, nd = 1e9; for (const q of spots) { const d = Math.hypot(me.pos.x - q.s.pos.x, me.pos.z - q.s.pos.z); if (d < nd) { nd = d; near = q; } }
   // 장소에 들어서면 내려서 걷는다
   const want = mode === 'intro' || (nd < 13.5 && !trip) || (trip && trip.f * trip.dur > trip.dur - .7 && trip.face !== undefined) ? 0 : rideAt(nr.t);
-  if (want !== me.ride || time === dt) { if (want > me.ride && want > (me.best || 0)) { me.best = want; toast(`${RIDES[want]}를 얻었습니다`); if (want > 2) snd.play('carstart', .5); } me.ride = want; man.set(want); }
-  man.dress(nr.t < .25 ? 0 : nr.t < .6 ? 1 : 2);
+  if (want !== me.ride || time === dt) { if (want > me.ride && want > (me.best || 0)) { me.best = want; toast(tr(...RIDES[want])); if (want > 2) snd.play('carstart', .5); } me.ride = want; man.set(want); }
+  { let g = 0; while (g < GEAR.length - 1 && nr.t > GEAR[g + 1][0]) g++; man.dress(g); if (g > (me.gear || 0) && mode === 'play') { me.gear = g; toast(tr(GEAR[g][1], GEAR[g][2])); snd.play('latch', .5); } }
 
   if (trip) {
     const a = trip; a.f = Math.min(1, a.f + dt / a.dur); const e = smooth(0, 1, a.f), t = lerp(a.from, a.to, e), sec = a.f * a.dur, p = roadAt(t), old = me.pos.clone();
@@ -193,14 +206,14 @@ function step(dt) {
   hud();
 }
 function hud() {
-  const a = $('act'); if (target) { const t = esc(target.spot.s.fix[target.n]); if (a.dataset.t !== t) { a.dataset.t = t; a.innerHTML = `<kbd>E</kbd>${t}`; } tmp.copy(target.node.p).setY(target.spot.s.y + target.node.h).project(cam); a.style.left = clamp((tmp.x + 1) / 2 * innerWidth, 90, innerWidth - 90) + 'px'; a.style.top = clamp((1 - tmp.y) / 2 * innerHeight, 110, innerHeight - 90) + 'px'; a.hidden = tmp.z > 1; } else a.hidden = true;
+  const a = $('act'); if (target) { const t = esc(of(target.spot.s).fix[target.n]); if (a.dataset.t !== t) { a.dataset.t = t; a.innerHTML = `<kbd>E</kbd>${t}`; } tmp.copy(target.node.p).setY(target.spot.s.y + target.node.h).project(cam); a.style.left = clamp((tmp.x + 1) / 2 * innerWidth, 90, innerWidth - 90) + 'px'; a.style.top = clamp((1 - tmp.y) / 2 * innerHeight, 110, innerHeight - 90) + 'px'; a.hidden = tmp.z > 1; } else a.hidden = true;
   if (mr) { const p = at(me.pos), e = $('me'); e.style.left = p[0] + 'px'; e.style.top = p[1] + 'px'; e.style.transform = `rotate(${Math.PI - me.yaw}rad)`; }
 }
 
 function resize() { E.resize(); drawMap(); }
 resize(); addEventListener('resize', resize); new ResizeObserver(drawMap).observe($('mapBox')); list();
 document.addEventListener('visibilitychange', () => snd.pause(document.hidden));
-step(.016); E.render(); $('go').textContent = '2009년으로 출발'; $('go').disabled = false; $('go').onclick = start; document.body.classList.add('ready');
+step(.016); E.render(); $('go').textContent = GO(); $('go').disabled = false; $('go').onclick = start; document.body.classList.add('ready');
 // 뒤쪽 장소의 소품은 첫 화면을 띄운 다음에 받는다
 A.props('mid').catch(() => {}).then(() => A.props('late')).catch(() => {}); E.warm();
 let last = performance.now();

@@ -4,23 +4,44 @@ import { A, M_ } from './assets.js';
 import { Rig, loadClips } from './rig.js';
 import { Kit, grp } from './kit.js';
 
-/* 사람: me0~me2는 여행자의 옷 세 벌, p0~p3는 장소에 나오는 사람들 */
+/* 장소에 나오는 사람들(p0~p3) */
 const flat = (c, r, o) => mat(new T.MeshStandardMaterial({ color: c, roughness: r, ...o }));
 const skinFx = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{ float rim=pow(1.-max(dot(normalize(vViewPosition),normal),0.),3.); outgoingLight+=diffuseColor.rgb*vec3(1.,.35,.22)*rim*.12; }\n#include <opaque_fragment>'); };
 const LOOK = { skin: [.55, 1], eyes: [.12, 1], brow: [.9, .8], hair: [.55, .75], shoe: [.7, .9], glasses: [.2, 1], cloth: [.92, 1] }, mats = {};
 export class Person {
   constructor(parent, id, tint) {
-    const src = A.mdl[id[0] === 'm' ? 'man' : 'folk']; this.root = T.cloneSkinned(src.getObjectByName(id)); parent.add(this.root); const B = {};
+    const src = A.mdl.folk; this.root = T.cloneSkinned(src.getObjectByName(id)); parent.add(this.root); const B = {};
     this.root.traverse(o => {
       if (o.isBone) B[o.name.replace(/_\d+$/, '')] = o; if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const n = o.material.name, k = o.material.uuid + (n === 'cloth' ? tint || '' : '');
       if (!mats[k]) { const m = mats[k] = o.material.clone(), [r, c] = LOOK[n]; m.roughness = r; m.color.multiplyScalar(c); if (n === 'cloth' && tint) m.color.multiply(new T.Color(tint)); if (n === 'hair') { m.alphaTest = .32; m.transparent = false; m.side = T.DoubleSide; } if (n === 'brow') { m.alphaTest = 0; m.transparent = true; m.depthWrite = false; } mat(m, n === 'skin' ? skinFx : undefined); } o.material = mats[k];
     });
-    // 티셔츠 밑단이 바지에 파묻히지 않게 살짝 부풀린다
-    if (id === 'me0') this.root.traverse(o => { if (!o.isMesh || o.material.name !== 'cloth') return; const p = o.geometry.attributes.position, n = o.geometry.attributes.normal; o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.min.y < 0) return; for (let i = 0; i < p.count; i++) { const k = .022 * (1 - smooth(.12, .3, p.getY(i))); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i), p.getZ(i) + n.getZ(i) * k); } });
     B.base = B.hips.position.y; this.B = B; this.rig = new Rig(B, {}); this.vel = V();
   }
 }
-function pack(person) { const g = A.mdl.bag.clone(); g.traverse(o => { if (!o.isMesh) return; const n = o.material.name, m = n === 'bag' ? M_('canvas').clone() : flat(0x241d17, .85); if (n === 'bag') { m.vertexColors = false; m.side = T.FrontSide; m.color.set(0x7d5f3e).multiplyScalar(1.8); m.onBeforeCompile = M_('canvas').onBeforeCompile; m.customProgramCacheKey = M_('canvas').customProgramCacheKey; } o.material = m; o.castShadow = o.receiveShadow = true; }); person.B.torso.add(g); return g; }
+/* 여행자: 한 벌 안에 든 조각을 단계에 따라 켜고 끈다. 재질은 하나이고 색, 거칠기, 금속, 빛, 결은 정점에 들어 있다 */
+export const LEVELS = 5; const PIECE = { shoe: [0, 0], hands: [0, 0], sack: [0, 1], boot: [1, 4], glove: [1, 4], belt: [1, 4], vest: [2, 4], gog: [2, 4], rig: [3, 4], pack: [4, 4] };
+const kitFx = s => sh => { // s는 압축하면서 줄인 좌표를 미터로 되돌리는 배율
+  sh.uniforms.uGrain = { value: M_('grain') }; sh.uniforms.uS = { value: s };
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _mr; uniform float uS; varying vec4 vMr; varying vec3 vRest,vRestN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMr=_mr; vRest=position*uS; vRestN=abs(normal);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec4 vMr; varying vec3 vRest,vRestN; uniform sampler2D uGrain;
+    vec2 face(vec3 p){ return vRestN.x>vRestN.y&&vRestN.x>vRestN.z?p.zy:vRestN.y>vRestN.z?p.xz:p.xy; }
+    float grainAt(vec2 p){ return vMr.w<.25?0.:vMr.w<.75?texture2D(uGrain,p*15.).r*.0005:texture2D(uGrain,p*13.).g*.0007; }`)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n{ float w=texture2D(uGrain,face(vRest)*2.3).b,g=vMr.w<.25?.5:vMr.w<.75?texture2D(uGrain,face(vRest)*15.).r:texture2D(uGrain,face(vRest)*13.).g; diffuseColor.rgb*=mix(.8,1.18,w)*mix(vMr.w>.75?.94:.82,vMr.w>.75?1.03:1.1,g); }')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMr.x*mix(.85,1.15,texture2D(uGrain,face(vRest)*2.3).b),.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMr.y;')
+    .replace('#include <normal_fragment_maps>', `{ vec2 u=face(vRest); vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition); float h=grainAt(u),hx=grainAt(u+dFdx(u))-h,hy=grainAt(u+dFdy(u))-h; vec3 R1=cross(Y,normal),R2=cross(normal,X); float D=dot(X,R1); normal=normalize(abs(D)*normal-sign(D)*(hx*R1+hy*R2)); }`)
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vMr.z*1.7;');
+};
+class Hero {
+  constructor(parent) {
+    this.root = T.cloneSkinned(A.mdl.hero.getObjectByName('hero')); parent.add(this.root); const B = {}, P = this.parts = {};
+    this.root.traverse(o => { if (o.isBone) B[o.name.replace(/_\d+$/, '')] = o; });
+    for (const o of [...this.root.children]) { if (o.isBone) continue; const n = o.name.replace(/_\d+$/, ''); P[n] = o; o.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const k = m.material.name, q = m.material = m.material.clone();
+      if (k === 'kit') { q.roughness = 1; q.vertexColors = true; if (n === 'hair') q.side = T.DoubleSide; mat(q, kitFx(V().setFromMatrixScale(m.skeleton.boneInverses[0]).x)); } else { const [r, c] = LOOK[k]; q.roughness = r; q.color.multiplyScalar(c); if (k === 'skin') q.color.multiply(new T.Color(1, .93, .86)); if (k === 'brow') { q.alphaTest = 0; q.transparent = true; q.depthWrite = false; } mat(q, k === 'skin' ? skinFx : undefined); } }); }
+    B.base = B.hips.position.y; this.B = B; this.rig = new Rig(B, {}); this.wear(0);
+  }
+  wear(v) { this.level = v; for (const [n, [a, b]] of Object.entries(PIECE)) this.parts[n].visible = v >= a && v <= b; }
+}
 export const initClips = () => loadClips(A.anim);
 
 /* 자전거와 스쿠터는 곡선 파이프와 다듬은 면으로 만든다 */
@@ -45,7 +66,7 @@ function scooter(p) {
   const C = 0xb8452f, I = 0xf0e6d2, k = new Kit(), S = (geo, c = C) => k.add('gloss', geo, c);
   const shell = (pts, w, y = 1) => { const s = new T.CatmullRomCurve3(pts.map(q => V(0, q[1], q[0])), false, 'catmullrom', .4), n = 26, m = 12, v = [], ix = []; for (let i = 0; i <= n; i++) { const c = s.getPoint(i / n), W = w(i / n); for (let j = 0; j <= m; j++) { const a = (j / m - .5) * Math.PI; v.push(Math.sin(a) * W[0], c.y - (1 - Math.cos(a)) * W[1] * y, c.z - (1 - Math.cos(a)) * (W[2] || 0)); if (i < n && j < m) { const q = i * (m + 1) + j; ix.push(q, q + 1, q + m + 1, q + 1, q + m + 2, q + m + 1); } } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
   const two = g => { const a = g.clone(), ix = [...a.index.array]; for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; a.setIndex(ix); a.computeVertexNormals(); return a; };
-  for (const g of [shell([[-1.02, .5], [-.98, .74], [-.7, .83], [-.35, .8], [-.14, .66], [-.12, .4]], t => [lerp(.13, .2, Math.sin(t * 3.14)), .34 * Math.sin(Math.min(1, t * 2.4) * 1.57) + .06]), shell([[.5, 1.0], [.56, .8], [.52, .55], [.42, .36]], t => [lerp(.16, .23, Math.sin(t * 3.14)), .02, .16]), shell([[1.0, .42], [.88, .56], [.7, .59], [.52, .5]], t => [.085, .13])]) { S(g); S(two(g)); }
+  for (const g of [shell([[-1.02, .5], [-.98, .74], [-.7, .83], [-.35, .8], [-.14, .66], [-.12, .4]], t => [lerp(.13, .2, Math.sin(t * 3.14)), (.34 * Math.sin(Math.min(1, t * 2.4) * 1.57) + .06) * (1 - .72 * smooth(.62, 1, t))]), shell([[.5, 1.0], [.56, .8], [.52, .55], [.42, .36]], t => [lerp(.16, .23, Math.sin(t * 3.14)), .02, .16]), shell([[1.0, .42], [.88, .56], [.7, .59], [.52, .5]], t => [.085, .13])]) { S(g); S(two(g)); }
   k.box('gloss', .34, .05, .62, 0, .3, .16, 0, 0, 0, C).box('black', .3, .012, .56, 0, .33, .16); S(tube([[0, .32, .46], [0, .7, .52], [0, 1.02, .44]], .075), C); S(new T.SphereGeometry(1, 24, 16).scale(.17, .09, .12).translate(0, 1.06, .44)); S(new T.SphereGeometry(.075, 20, 14).scale(1, 1, .6).translate(0, 1.07, .53), 0xfff4d6); k.add('steel', new T.TorusGeometry(.078, .009, 8, 26).translate(0, 1.07, .55));
   k.add('steel', tube([[-.34, 1.08, .3], [-.2, 1.1, .4], [0, 1.09, .42], [.2, 1.1, .4], [.34, 1.08, .3]], .012, 30)); for (const x of [-1, 1]) { k.add('black', straight([.33 * x, 1.08, .31], [.4 * x, 1.07, .24], .018)).add('steel', straight([.24 * x, 1.1, .38], [.3 * x, 1.3, .4], .005)).add('gloss', new T.SphereGeometry(.055, 16, 10).scale(1, .75, .25).translate(.31 * x, 1.33, .4), 0x30363a); }
   k.add('black', new T.SphereGeometry(1, 26, 14).scale(.15, .07, .36).translate(0, .86, -.42)); k.add('steel', straight([.17, .3, -.3], [.19, .26, -1.05], .035)).add('gloss', new T.SphereGeometry(.05, 14, 10).scale(1.3, .8, .5).translate(0, .66, -1.02), 0x9b1512); k.box('gloss', .36, .3, .32, 0, 1.0, -.98, 0, 0, 0, I); k.box('steel', .16, .1, .01, 0, .52, -1.08);
@@ -62,10 +83,10 @@ const SEAT = { // 탈것마다 앉은 자세: 골반 위치, 뼈 각도, 손과 
 };
 export function traveler(scene) {
   const root = new T.Group(); root.rotation.order = 'YXZ'; scene.add(root); const rides = [null, ...[1, 2, 3, 4].map(() => grp(root))], parts = [null, bicycle(rides[1]), scooter(rides[2]), car(rides[3], 'jack', 0xd9a02e), car(rides[4], 'ev', 0xe9edf0, 0x15181c)];
-  const suits = [new Person(scene, 'me0', 0x8f8b80), new Person(scene, 'me1'), new Person(scene, 'me2')]; for (const i of [0, 1]) { const g = pack(suits[i]); g.position.set(0, -.02, i ? .03 : .002); } let man = suits[0], cur = 0, ped = 0, ly = 0, on = true; const show = () => suits.forEach(s => { s.root.visible = on && cur < 3 && s === man; }); const vel = V(), tgt = V(), pole = V(0, .2, 1);
+  const man = new Hero(scene); let cur = 0, ped = 0, ly = 0, on = true; const show = () => man.root.visible = on && cur < 3; const vel = V(), tgt = V(), pole = V(0, .2, 1);
   return {
-    root, get man() { return man; }, get ride() { return cur; }, set(r) { cur = r; rides.forEach((g, i) => { if (g) g.visible = i === r; }); show(); man.rig.reset(); },
-    dress(i) { if (man !== suits[i]) { man = suits[i]; man.rig.reset(); show(); } }, vis(v) { on = root.visible = v; show(); },
+    root, man, get ride() { return cur; }, set(r) { cur = r; rides.forEach((g, i) => { if (g) g.visible = i === r; }); show(); man.rig.reset(); },
+    dress(i) { if (man.level !== i) man.wear(i); }, vis(v) { on = root.visible = v; show(); },
     get stepped() { return cur === 0 && man.rig.steps; },
     animate(speed, dt, air, pos, yaw, vy) {
       const P = parts[cur]; if (P) { P.wheels.forEach(w => { w.rotation.x += speed * dt / P.r; }); }
@@ -77,7 +98,7 @@ export function traveler(scene) {
       L.update(dt, { pos, yaw, vel: tgt.set(0, 0, 0), air: true, hipAt: s.hip, ov, k: 30, lean: 0 });
       // 발은 페달이나 발판에, 손은 손잡이에 붙인다
       for (const [i, x, ph] of [[9, 1, 0], [12, -1, Math.PI]]) { L.W[i + 2].setFromAxisAngle(V(1), cur === 1 ? Math.sin(ped + ph) * .25 : 0); cur === 1 ? tgt.set(.105 * x, .37 - Math.cos(ped + ph) * .17, -.1 - Math.sin(ped + ph) * .17) : tgt.set(.11 * x, .4, .16); L.ik(i, tgt.clone(), V(.12 * x, .3, 1)); }
-      for (const [i, x] of [[3, 1], [6, -1]]) L.ik(i, cur === 1 ? V(.29 * x, 1.07, .08) : V(.36 * x, 1.17, .22), V(.7 * x, -.8, -.4)); for (const [n, i] of Object.entries({ legL: 9, shinL: 10, footL: 11, legR: 12, shinR: 13, footR: 14, armL: 3, foreL: 4, handL: 5, armR: 6, foreR: 7, handR: 8 })) L.B[n].quaternion.copy(L.cur[i]);
+      for (const [i, x] of [[3, 1], [6, -1]]) L.ik(i, cur === 1 ? V(.29 * x, 1.06, .05) : V(.36 * x, 1.13, .13), V(.7 * x, -.8, -.4)); for (const [n, i] of Object.entries({ legL: 9, shinL: 10, footL: 11, legR: 12, shinR: 13, footR: 14, armL: 3, foreL: 4, handL: 5, armR: 6, foreR: 7, handR: 8 })) L.B[n].quaternion.copy(L.cur[i]);
     },
   };
 }
