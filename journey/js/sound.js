@@ -1,4 +1,5 @@
 // 음악, 환경음, 효과음, 내레이션. 파일은 쓰기 직전에 받아 오고, 못 받으면 그 소리만 빠진다
+import { tr } from './lang.js';
 import { clamp, smooth } from './land.js';
 const dir = new URL('../assets/', import.meta.url).href, buf = {}, loops = {}; let ac, out, bed, fx, on = true, talk = null;
 // 내레이션: 자막 글과 길이(초). 소리를 꺼도 자막은 나온다
@@ -15,6 +16,29 @@ export const SAY = {
   charge0: ['전기차 충전기를 관리하는 시스템인데, 정작 충전기가 늦어질 상황이었습니다. 기기가 없으면 시험도 할 수 없었죠.', 8.04], charge1: ['그래서 충전기처럼 움직이는 시뮬레이터를 직접 만들었습니다. 진짜 기기가 오기 전에, 시험은 이미 끝나 있었습니다.', 8.12],
   home: ['비 새는 천막에서 시작한 길이 여기까지 왔습니다. 가장 자주 한 일은, 고장 난 것을 다시 움직이게 하는 일이었습니다. 이제 다음 길을 함께 걸어 보시죠.', 10.9],
 };
+const SAY_EN = {
+  intro: ["It started in 2009, in a tent with a leaking roof. I fixed one problem, then the next, and walked all the way here.", 8.32],
+  tent0: ["My first company. I had to build insurance application screens with a brand-new development tool, and the tool itself was full of bugs.", 8.31],
+  tent1: ["I wrote up the bugs and sent them to the vendor, and the fixes made it into the real product. One hole at a time.", 6.4],
+  cabin0: ["Insurance applications were still on paper. I had to move them onto a phone, signature and all, and keep them safe.", 7.12],
+  cabin1: ["I built a mobile application that captures the signature, encrypts it, and stores it. All that paper fit into a single screen.", 7.57],
+  works0: ["The code that calculated interest was scattered across more than fifty places. Change one, and you had to go and fix the others too.", 7.66],
+  works1: ["I brought all fifty-odd calculations into one service. Now you change it once, and it's done.", 5.88],
+  bank0: ["While building a bank's online consultation screens, I found cases where the appointment times didn't line up. The design had missed them.", 7.74],
+  bank1: ["I proposed a fix, and the plan changed. The clocks began to agree again.", 5.0],
+  scale0: ["The exchange's trading bot had broken, and buying and selling were out of balance. The staking service was down, too.", 6.8],
+  scale1: ["I fixed the matching errors and brought the service back up. Every delayed reward was recovered.", 5.44],
+  mint0: ["We needed a new financial system on a blockchain, everything from issuing the token to sharing out the returns.", 6.39],
+  mint1: ["I led the team from planning to operations. We issued our own token and built the dashboard people used.", 6.1],
+  hall0: ["One device had to play different music in every zone. Want to try switching them on?", 4.8],
+  hall1: ["I built a system that handles playback, volume, and schedules zone by zone, and registered the software copyright.", 7.23],
+  market0: ["The service had been outsourced, and it kept breaking down. It was past the point of patching.", 5.34],
+  market1: ["So we rebuilt it from the ground up. After we reopened, 2,000 people signed up.", 6.1],
+  charge0: ["I was building a system to manage electric car chargers, but the chargers themselves were at risk of running late. Without them, there was nothing to test.", 8.73],
+  charge1: ["So I built a simulator that behaves just like a charger. The testing was done before the real ones arrived.", 6.47],
+  home: ["The road that began in a leaking tent has come this far. What I've done most, all along the way, is get broken things working again. Let's walk the next stretch together.", 10.47],
+};
+const line = id => `voice/${tr('', 'en/')}${id}`;
 // 장소마다 고칠 때 나는 소리: [파일, 크기]
 const FIX = { tent: [['cloth', .9]], cabin: [['page', .9], ['page', .9], ['page', .7]], works: [['pipes', .6]], bank: [['tick', .8]], scale: [['latch', .9], ['latch', .9], ['lever', 1]], mint: [['lighter', .8], ['coin', .7], ['coin', .7]], hall: [['switch', 1]], market: [['stall', .7]], charge: [['charger', .7]], home: [['latch', .7]] };
 const get = p => buf[p] ||= fetch(`${dir}${p}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).catch(() => { delete buf[p]; return null; });
@@ -23,7 +47,7 @@ export function start() {
   const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; out = ac.createGain(); out.gain.value = on ? .9 : 0; out.connect(c).connect(ac.destination); bed = ac.createGain(); bed.connect(out); fx = ac.createGain(); fx.connect(out); ac.resume();
 }
 // 새 장소에서 쓸 소리를 미리 받아 둔다
-export const ready = id => { if (ac) for (const p of [...(FIX[id] || []).map(f => 'snd/' + f[0]), 'snd/bell', 'snd/bloom', ...(id === 'home' ? ['voice/home'] : [`voice/${id}0`, `voice/${id}1`])]) get(p); };
+export const ready = id => { if (ac) for (const p of [...(FIX[id] || []).map(f => 'snd/' + f[0]), 'snd/bell', 'snd/bloom', ...(id === 'home' ? [line('home')] : [line(id + '0'), line(id + '1')])]) get(p); };
 export function toggle() { on = !on; if (ac) out.gain.setTargetAtTime(on ? .9 : 0, ac.currentTime, .06); return on; }
 export const pause = v => { if (ac) v ? ac.suspend() : ac.resume(); };
 export async function play(name, vol = 1, rate = 1) { if (!ac || !on) return; const b = await get('snd/' + name); if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(fx); s.start(); }
@@ -37,8 +61,8 @@ function level(p, vol, rate = 1, tc = .5) {
   l.q = vol < .01 ? (l.q || 0) + 1 : 0; if (l.q > 40) { l.s.stop(); l.s.disconnect(); l.s = null; l.q = 0; }
 }
 export async function say(id, show) {
-  hush(); const [text, len] = SAY[id], me = talk = { id }; show(text); const end = s => { me.t = setTimeout(() => { if (talk === me) { talk = null; show(''); } }, s * 1000 + 350); }; me.show = show;
-  if (!ac || !on) return end(len); const b = await get('voice/' + id); if (talk !== me) return; if (!b) return end(len); const t = ac.currentTime; me.s = ac.createBufferSource(); me.g = ac.createGain(); me.g.gain.value = 1.15; me.s.buffer = b; me.s.connect(me.g).connect(out); me.s.start(); bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(.4, t, .1); bed.gain.setTargetAtTime(1, t + b.duration, .5); end(b.duration);
+  hush(); const [text, len] = tr(SAY, SAY_EN)[id], me = talk = { id }; show(text); const end = s => { me.t = setTimeout(() => { if (talk === me) { talk = null; show(''); } }, s * 1000 + 350); }; me.show = show;
+  if (!ac || !on) return end(len); const b = await get(line(id)); if (talk !== me) return; if (!b) return end(len); const t = ac.currentTime; me.s = ac.createBufferSource(); me.g = ac.createGain(); me.g.gain.value = 1.15; me.s.buffer = b; me.s.connect(me.g).connect(out); me.s.start(); bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(.4, t, .1); bed.gain.setTargetAtTime(1, t + b.duration, .5); end(b.duration);
 }
 export function hush() { const m = talk; if (!m) return; talk = null; clearTimeout(m.t); m.show(''); if (m.s) { const t = ac.currentTime; m.g.gain.setTargetAtTime(0, t, .04); m.s.stop(t + .25); bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(1, t, .3); } }
 // 매 0.1초: 지금 있는 곳에 맞춰 크기를 바꾼다

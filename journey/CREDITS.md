@@ -14,7 +14,7 @@
 
 ## 생성한 소리
 ElevenLabs로 만들었습니다. 실제 장소나 사람을 녹음한 소리가 아닙니다.
-- 내레이션: `assets/voice`
+- 내레이션: `assets/voice`(한국어), `assets/voice/en`(영어, Jesse 음성)
 - 음악: `assets/mus`의 `m_*`(길 음악 3곡)와 `z*`(음악당 구역별 연주 4곡)
 - 효과음과 환경음: `assets/snd`의 `bike`, `bloom`, `car`, `charger`, `coin`, `ev`, `market`, `pipes`, `rain`, `scooter`, `sea`, `stall`, `wheel`
 
