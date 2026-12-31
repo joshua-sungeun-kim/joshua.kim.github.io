@@ -20,6 +20,9 @@
 
 `baa`, `lamb`, `wolfgrowl`, `wolfsnarl`, `wolfyelp`, `howl`, `beargrowl`, `bearroar`, `liongrowl`, `lionroar`, `shout`, `grunt`, `hurt`, `cheer`, `shofar`, `block`, `slam`, `swing`, `whirl`, `loose`, `hit`, `pebble`, `ignite`
 
+- 목소리(`assets/snd/voice`): ElevenLabs 음성 합성(eleven_v4). 다윗은 Andre Bono, 골리앗은 Jang Ho, 이스라엘 병사는 Kang 음성을 썼습니다.
+- 배경음악(`assets/mus`): ElevenLabs 음악 모델(eleven_music_v2_5)로 만든 연주곡 7곡
+
 ## 모션캡처
 `assets/anim/human.json`은 CMU Graphics Lab Motion Capture Database(BVH 변환: Bruce Hahne)의 동작을 골라 게임 뼈대에 맞게 옮긴 것입니다. 자유롭게 쓸 수 있는 자료입니다.
 

@@ -1,15 +1,15 @@
-// 음악은 WebAudio로 만들고, 효과음과 배경 소리는 assets/snd의 파일을 쓴다. 파일을 받지 못했을 때만 합성음으로 낸다
+// 음악은 assets/mus, 효과음과 배경 소리, 목소리는 assets/snd의 파일을 쓴다. 음악과 효과음은 파일을 받지 못했을 때만 코드로 만든 소리로 낸다
 import { G, clamp, rand, dist2 } from './state.js';
 import { camera } from './engine.js';
 import { streamX, streamZ } from './world.js';
 
-let ctx, master, music, sfx, wet, noiseBuf, harpBuf, wind, windGain;
+let ctx, master, music, duck, sfx, wet, noiseBuf, harpBuf, wind, windGain;
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 export function startAudio() {
   if (ctx) { ctx.resume?.(); return; }
   try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ctx.destination);
-  master = ctx.createGain(); master.connect(comp); music = ctx.createGain(); sfx = ctx.createGain(); music.connect(master); sfx.connect(master);
+  master = ctx.createGain(); master.connect(comp); music = ctx.createGain(); sfx = ctx.createGain(); duck = ctx.createGain(); music.connect(duck).connect(master); sfx.connect(master);
   const sr = ctx.sampleRate; noiseBuf = ctx.createBuffer(1, sr * 2, sr); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const ir = ctx.createBuffer(2, sr * 3.4, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; lp += ((Math.random() * 2 - 1) - lp) * (.65 - t * .5); d[i] = lp * (1 - t) ** 2.6; } }
   const conv = ctx.createConvolver(); conv.buffer = ir; wet = ctx.createGain(); wet.gain.value = .55; wet.connect(conv); conv.connect(master);
@@ -17,10 +17,10 @@ export function startAudio() {
   const len = sr * 3, per = Math.round(sr / 220); harpBuf = ctx.createBuffer(1, len, sr); const h = harpBuf.getChannelData(0); let prev = 0;
   for (let i = 0; i < per; i++) { prev += ((Math.random() * 2 - 1) - prev) * .5; h[i] = prev; } for (let i = per; i < len; i++) h[i] = (h[i - per] + h[i - per + 1]) * .4985; harpBuf.rate = 220 / (sr / (per - .5));
   wind = ctx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true; const wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = .7; windGain = ctx.createGain(); windGain.gain.value = .05; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = .13; lg.gain.value = 220; lfo.connect(lg).connect(wf.frequency); lfo.start(); wind.connect(wf).connect(windGain).connect(sfx); wind.start();
-  setVolumes(); setInterval(schedule, 60); setInterval(ambience, 200); loadSounds();
+  setVolumes(); openDecks(); setInterval(schedule, 60); setInterval(ambience, 200); loadSounds();
 }
 export function setVolumes() { if (!ctx) return; music.gain.setTargetAtTime(G.save.music * .8, ctx.currentTime, .05); sfx.gain.setTargetAtTime(G.save.sfx, ctx.currentTime, .05); }
-export const suspendAudio = v => { if (ctx) v ? ctx.suspend() : ctx.resume(); };
+export const suspendAudio = v => { if (!ctx) return; v ? ctx.suspend() : ctx.resume(); const d = decks[deck]; if (v) decks.forEach(x => x.el.pause()); else if (d?.name && d.el.paused) d.el.play().catch(() => {}); };
 
 const env = (t, a, peak, d, bus, send = .3) => { const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(bus); if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s).connect(wet); s.gain.value *= bus === music ? G.save.music : G.save.sfx; } return g; };
 const osc = (type, f, t, d, out, det = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = det; o.connect(out); o.start(t); o.stop(t + d + .1); return o; };
@@ -56,9 +56,21 @@ const MOODS = {
 };
 function m(line, step, st, t, fn) { const n = line[step % line.len]; n && fn(n[0], n[1]); }
 let mood = null, step = 0, next = 0;
-export function setMusic(name) { if (mood === name) return; mood = name; step = 0; if (ctx) next = ctx.currentTime + .25; }
+export function setMusic(name) { if (mood === name) return; mood = name; step = 0; if (!ctx) return; next = ctx.currentTime + .25; bad.delete(name); cue(name, spot[name] || 0, FIGHT.has(name) ? .5 : 1.8); }
+// 음악 파일은 재생기 두 개를 번갈아 써서 곡이 바뀔 때와 끝에서 처음으로 돌아갈 때 겹쳐 잇는다. 싸움 음악은 늘 처음부터, 나머지는 멈춘 곳부터 이어진다
+const TRACKS = new Set(['pasture', 'dusk', 'night', 'battle', 'boss', 'tense', 'glory']), FIGHT = new Set(['battle', 'boss', 'tense', 'glory']), JOIN = 3, decks = [], bad = new Set(), spot = {};
+let deck = 0;
+const SILENT = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+function openDecks() { for (let i = 0; i < 2; i++) { const el = new Audio(SILENT), g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g).connect(music); el.play().catch(() => {}); decks.push({ el, g, name: null }); } cue(mood); }
+function cue(name, from = 0, fade = 1.8) {
+  const old = decks[deck], t = ctx.currentTime; if (old.name) { if (!FIGHT.has(old.name) && old.name !== name) spot[old.name] = old.el.currentTime; old.name = null; old.g.gain.setTargetAtTime(0, t, fade / 3); setTimeout(() => { if (!old.name) old.el.pause(); }, fade * 1500); }
+  if (!TRACKS.has(name)) return; const d = decks[deck ^= 1], el = d.el, fail = () => { if (d.name === name) { bad.add(name); d.name = null; } }; d.name = name; d.g.gain.cancelScheduledValues(t); d.g.gain.setValueAtTime(0, t); d.g.gain.setTargetAtTime(1, t, fade / 3);
+  el.onerror = fail; el.src = new URL(`../assets/mus/${name}.mp3`, import.meta.url).href; if (from) el.onloadedmetadata = () => { el.onloadedmetadata = null; if (from < el.duration - JOIN * 2) el.currentTime = from; }; else el.onloadedmetadata = null; el.play().catch(e => { if (e.name !== 'AbortError') fail(); });
+}
 function schedule() {
-  if (!mood || !ctx || ctx.state !== 'running') return; const M = MOODS[mood], st = 60 / M.bpm / (M.bpm > 150 ? 1 : 1.4); if (next < ctx.currentTime) next = ctx.currentTime + .05;
+  if (!mood || !ctx || ctx.state !== 'running') return;
+  if (TRACKS.has(mood) && !bad.has(mood)) { const d = decks[deck]; if (d.name === mood && d.el.currentTime > d.el.duration - JOIN) cue(mood, 0, JOIN); next = ctx.currentTime; return; }
+  const M = MOODS[mood], st = 60 / M.bpm / (M.bpm > 150 ? 1 : 1.4); if (next < ctx.currentTime) next = ctx.currentTime + .05;
   while (next < ctx.currentTime + .22) { const n = step / 6 | 0; M.bar(M.chords[n % M.chords.length], next, st, step % 6, n); next += st; step++; }
 }
 
@@ -103,6 +115,7 @@ const REC = {
 const BEDS = ['birds', 'crickets', 'wind', 'fire', 'water', 'crowd'], buf = {}, bed = {};
 const fetchSound = async (file, key = file) => { try { const r = await fetch(new URL(`../assets/snd/${file}.mp3`, import.meta.url)); if (r.ok) buf[key] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* 합성음으로 대신한다 */ } };
 async function loadSounds() {
+  for (const f of new Set(Object.values(VOICE))) fetchSound('voice/' + f);
   const files = new Set(['heart0', 'owl0']); for (const k in REC) for (let i = 0; i < REC[k].n; i++) files.add((REC[k].f || k) + i);
   await Promise.all([...files].map(f => fetchSound(f))); ready = true;
   for (const k of BEDS) { await fetchSound(k); if (!buf[k]) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = loopable(buf[k]); s.loop = true; g.gain.value = 0; s.connect(g).connect(sfx); s.start(); bed[k] = g; }
@@ -142,6 +155,44 @@ export function play(name, at, who) { if (!ctx || ctx.state !== 'running') retur
 // 짐승 울음: 종류마다 으르렁(growl), 달려들기(bite), 아픔(hurt), 포효(roar) 소리가 따로 있다
 const CRY = { wolf: { growl: 'wolfgrowl', bite: 'wolfsnarl', hurt: 'wolfyelp', roar: 'howl' }, bear: { growl: 'beargrowl', bite: 'bearroar', hurt: 'beargrowl', roar: 'bearroar' }, lion: { growl: 'liongrowl', bite: 'lionroar', hurt: 'liongrowl', roar: 'lionroar' } }; CRY.alpha = CRY.wolf;
 export const cry = (what, who) => play(CRY[who.kind][what], who.pos, who);
+
+// 대사 목소리: 자막 글과 똑같은 글로 찾으므로 대사를 고치면 목소리도 다시 만들어야 한다. 길이를 돌려주어 자막과 컷이 말보다 먼저 끝나지 않게 한다
+const VOICE = {
+  '저기 있다. 다치지 않았구나.': 'safe',
+  '이제 괜찮아. 집으로 가자.': 'home',
+  '저 거인이 사십 일이나 우리를 모욕하는데, 나설 사람이 아무도 없다니.': 'soldier',
+  '막대기를 들고 나오다니, 네가 나를 개로 여기느냐!': 'goliath',
+  '방울아, 여기 있었구나. 같이 가자.': 'found0',
+  '그래, 착하지. 겁낼 것 없어.': 'found1',
+  '또 덤불에 들어갔구나. 다친 데는 없니?': 'found2',
+  '이제 괜찮아. 아무도 너를 해치지 못해.': 'found3',
+  '잘 잤니? 해가 지기 전에 돌아가야지.': 'found4',
+  '이렇게 멀리까지 오다니. 정말 못 말리겠구나.': 'found5',
+  '간밤 천둥에 놀라 여섯 마리가 흩어졌구나. 해가 지기 전에 모두 데려와야 해.': 'scatter',
+  '나가기 전에 물매부터 손에 익혀 두자.': 'sling',
+  '좋아. 이번에는 더 먼 것을.': 'farther',
+  '양은 목자의 음성을 알아듣지. 다음 양을 찾으러 가자.': 'voice',
+  '이제 하나만 더.': 'onemore',
+  '늑대다! 먹보에게서 떨어져!': 'wolves',
+  '저렇게 큰 늑대는 처음 봐…': 'bigwolf',
+  '물러갔나… 아니, 해가 지면 다시 오겠지.': 'gone',
+  '모두 놀랐을 테니, 노래를 들려줄게.': 'song',
+  '다들 편안히 누웠구나. 참 좋은 저녁이야.': 'evening',
+  '이제 좀 편안해 보이는구나.': 'calmer',
+  '불을 피워 두면 늑대들도 쉽게 다가오지 못해.': 'fires',
+  '온다…': 'coming',
+  '잠시 숨을 고르자. 아직 끝나지 않았어.': 'breath',
+  '이번엔 더 많이 올 거야.': 'more',
+  '역시 너였구나.': 'itsyou',
+  '하나, 둘, 셋… 여섯. 막내 어린양이 없어!': 'count',
+  '저 울음소리… 골짜기 쪽이야. 혼자 둘 수는 없어.': 'valley',
+};
+let talk = null;
+export function speak(text) {
+  if (!ctx) return 0; const t = ctx.currentTime; if (talk) { talk.g.gain.setTargetAtTime(0, t, .03); talk.s.stop(t + .2); talk = null; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, .3); }
+  const b = buf['voice/' + VOICE[text]]; if (!b || ctx.state !== 'running') return 0; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 1.6 * G.save.voice; s.connect(g).connect(master); s.start(); talk = { s, g }; s.onended = () => { if (talk?.s === s) talk = null; };
+  duck.gain.cancelScheduledValues(t); if (G.save.voice) { duck.gain.setTargetAtTime(.45, t, .08); duck.gain.setTargetAtTime(1, t + b.duration, .4); } return b.duration;
+}
 
 // 수금 연주 놀이에서 직접 뜯는 소리
 export function pluck(m, v = .6) { if (ctx?.state === 'running') I.harp(m, ctx.currentTime + .002, v, sfx); }
