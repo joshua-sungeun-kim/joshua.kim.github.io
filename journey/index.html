@@ -19,31 +19,33 @@ if (location.hostname === 'joshua-sungeun-kim.github.io') {
 </head>
 <body class="intro">
 <canvas id="view" tabindex="0" aria-label="3D 길. 방향키로 걷고 E로 고칩니다. 글로 읽으려면 ‘글로 읽기’를 누르세요."></canvas>
+<div id="shade" aria-hidden="true"></div>
 
-<header id="top"><a href="../">조슈아 솔루션</a><button id="btnRead" type="button">글로 읽기</button><button id="btnSound" type="button" aria-pressed="true">소리 켜짐</button></header>
+<header id="top"><a href="../">조슈아 솔루션</a><button id="btnRead" type="button">글로 읽기</button><button id="btnSound" type="button" aria-pressed="true">소리 켜짐</button><button id="mapOpen" type="button">지도</button></header>
 
 <section id="title">
   <h1>김성은의 여정</h1>
-  <p>2009년 비 새는 천막에서 시작해 지금까지 왔습니다. 길을 따라가며 그때의 문제를 직접 고쳐 보세요. 고칠 때마다 그곳의 색이 돌아옵니다.</p>
+  <p>2009년, 비 새는 천막에서 시작해 여기까지 왔습니다. 길을 따라 걸으며 그때의 문제를 직접 고쳐 보세요. 고칠 때마다 그곳의 색이 돌아옵니다.</p>
   <div><button id="go" type="button" disabled>길을 만드는 중</button><button id="read2" type="button">글로 읽기</button></div>
 </section>
 
 <aside id="map" aria-label="여정 지도">
-  <div id="mapHead"><strong>여정 지도</strong><button id="mapClose" type="button">닫기</button></div>
+  <button id="mapClose" type="button">닫기</button>
   <div id="mapBox"><canvas id="mapC"></canvas><div id="pins"></div><i id="me"></i></div>
-  <p id="mapHelp">지도를 누르면 길을 따라가고, 아래 이름을 누르면 바로 갑니다.</p>
+  <p id="mapHelp">지도를 누르면 길을 따라가고, 이름을 누르면 바로 갑니다.</p>
   <ol id="list"></ol>
 </aside>
-<button id="mapOpen" type="button">지도</button>
 
 <article id="card" hidden></article>
 <button id="act" type="button" hidden></button>
+<p id="cap" hidden></p>
 <div id="toast" role="status"></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <p id="keys"><b>방향키</b> 이동 <b>Shift</b> 빠르게 <b>E</b> 고치기 <b>Space</b> 점프 <b>끌기</b> 둘러보기</p>
 <div id="fade"></div>
 
-<section id="read" hidden aria-label="글로 읽는 여정"><div><button id="readClose" type="button">닫기</button><h2>김성은의 여정</h2><div id="readBody"></div></div></section>
+<section id="read" hidden aria-label="글로 읽는 여정"><div><button id="readClose" type="button">닫기</button><h2>김성은의 여정</h2><div id="readBody"></div>
+<details><summary>만드는 데 쓴 것</summary><p>소품과 재질, 하늘: <a href="https://polyhaven.com">Poly Haven</a>(CC0). 전기차: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a>, Eric Chadwick 제작, © 2024 Darmstadt Graphics Group(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), 로고를 지우고 색과 재질을 바꿈. 사람: MakeHuman(CC0). 내레이션과 음악, 환경음 일부: ElevenLabs. 효과음 일부: CC0 녹음. 자세한 출처는 <a href="https://github.com/joshua-sungeun-kim/joshua.kim.github.io/blob/main/journey/CREDITS.md">CREDITS.md</a>에 있습니다.</p></details></div></section>
 <noscript>3D 길을 보려면 자바스크립트가 필요합니다. <a href="../">사이트로 돌아가기</a></noscript>
 <script type="module" src="js/main.js"></script>
 </body>
