@@ -10,7 +10,7 @@ let shotNow = null;
 const ease = t => t * t * (3 - 2 * t), val = p => typeof p === 'function' ? p() : p, look = V(), a = V(), b = V(), right = V();
 
 // 컷신 한 컷. from/to는 카메라 위치, look/look2는 바라보는 지점
-export const shot = o => new Promise(done => { shotNow = { t: 0, dur: 5, fov: 45, ...o, done }; if (o.verse) ui.verse(...o.verse, o.dur + 1); if (o.say) ui.say(...o.say, o.dur); I.hit.skip = false; G.shotId = (G.shotId || 0) + 1; G.shotT = 0; });
+export const shot = o => new Promise(done => { shotNow = { t: 0, dur: 5, fov: 45, ...o, done }; if (o.verse) ui.verse(...o.verse, o.dur + 1); if (o.say) shotNow.dur = ui.say(...o.say, shotNow.dur); I.hit.skip = false; G.shotId = (G.shotId || 0) + 1; G.shotT = 0; });
 export const dropShot = () => { shotNow = null; };
 export function beginCine() { G.mode = 'cine'; document.body.classList.add('letter'); G.player.vel.set(0, 0, 0); G.player.aiming = false; G.player.hold = G.player.charge = 0; }
 export function endCine(yaw, pitch = .14) { shotNow = null; G.mode = 'play'; document.body.classList.remove('letter'); G.player.faceYaw = null; G.player.walkTo = null; G.cam.snap = true; if (yaw != null) G.cam.yaw = G.player.yaw = yaw; G.cam.pitch = pitch; I.lx = I.ly = 0; I.hit = {}; ui.hush(); ui.chapterOff(); }
