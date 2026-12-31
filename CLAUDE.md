@@ -86,3 +86,15 @@ python3 -m http.server 8000
 - 동물 모델은 CC BY 4.0이라 출처 표기가 필요합니다. 에셋을 바꾸면 `CREDITS.md`와 게임의 출처 화면을 함께 고치세요
 - `vendor/three.min.js`는 three.js 0.187.0과 후처리 패스를 묶은 파일입니다
 - 성경 본문은 개역한글(1961)을 사용합니다. 본문을 추가할 때는 원문과 대조하세요
+
+## 경력 여정: `journey/`
+이력서를 3D 길로 만든 독립된 페이지입니다(배포 주소는 사이트의 `/journey/`). `david/`의 three.js(`vendor/three.min.js`), 땅과 풀 텍스처, 나무·바위 모델, 걷는 동작(`assets/anim/human.json`)을 함께 쓰므로 그 파일을 옮기거나 지우면 여기도 깨집니다. 로컬에서는 HTTP 서버로 여세요.
+- 글은 모두 `js/data.js`의 `STOPS`에 있습니다. 카드, 표지판, 지도, ‘글로 읽기’가 이 표를 함께 씁니다. 이력서에 적힌 사실만 쓰고 연봉, 연락처, 비공개 고객사 이름은 넣지 마세요. 저장소가 공개되어 있습니다. KT 음악 시스템은 특허가 아니라 소프트웨어 저작 등록입니다
+- `js/main.js` 진행·카메라·조작·화면, `js/land.js` 지형 높이와 길, `js/world.js` 땅·풀·나무·바다·비, `js/engine.js` 렌더링과 시대별 조명, `js/places.js` 장소 10곳, `js/kit.js` 건물 재질과 조립 도구, `js/rider.js` 주인공 옷과 탈것, `js/rig.js` 사람 움직임, `js/sound.js` 소리, `js/assets.js` 파일 로딩(소품은 `tent`, `mid`, `late` 순서로 나눠 받음)
+- `PLACES[id]`는 `nodes`(고칠 지점), `solids`(부딪히는 곳), `lamp`, `update(k, u)`를 돌려줍니다. `nodes` 개수는 `STOPS`의 `fix` 개수와 같아야 합니다
+- 흑백에서 색이 돌아오는 효과는 안개 셰이더에 끼워 넣은 것입니다. 안개를 받는 새 재질은 `mat()`으로 감싸야 합니다. `transmission`을 쓰면 장면을 한 번 더 그리므로 유리는 투명도로만 표현하세요
+- 내레이션은 `js/sound.js`의 `SAY`(자막과 길이)와 `assets/voice`가 짝입니다. 문장을 고치면 목소리도 다시 만들고 길이를 맞추세요
+- 에셋을 바꾸면 `journey/CREDITS.md`와 ‘글로 읽기’ 아래의 출처를 함께 고치세요. 전기차 모델은 CC BY 4.0입니다. `.glb`는 아티팩트에서 막히므로 glTF JSON으로 넣습니다
+- `?test`를 붙이면 화면이 저절로 돌지 않고 `window.J.step(초)`와 `J.snap()`으로 한 프레임씩 확인할 수 있습니다
+- 글꼴은 KS X 1001 한글만 남긴 도현체와 Pretendard(둘 다 OFL)입니다. 라이선스는 `fonts/LICENSE.txt`에 있습니다
+- 화면 UI 시안은 Subframe 프로젝트(https://app.subframe.com/32c7b89f0eab)의 "여정 화면" 캔버스에 있습니다
