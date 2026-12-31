@@ -12,8 +12,13 @@
 
 ## CC0
 - Poly Haven (https://polyhaven.com): 하늘, 땅 재질, 나무, 풀, 바위, 옷감과 금속 재질
-- 효과음과 배경 소리(`assets/snd`): Kenney, OpenGameArt, Freesound의 CC0 녹음을 모은 [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6에서 골라 사용
+- 발소리, 물, 쇠, 항아리, 새소리 같은 효과음과 배경 소리(`assets/snd` 가운데 아래 목록에 없는 파일): Kenney, OpenGameArt, Freesound의 CC0 녹음을 모은 [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6에서 골라 사용
 - MakeHuman (http://www.makehumancommunity.org): 사람 모델의 바탕(다윗과 골리앗의 머리카락, 옷, 갑옷, 장신구는 직접 제작)
+
+## 생성한 소리
+아래 효과음은 ElevenLabs 효과음 모델(eleven_text_to_sound_v3)로 만들어 자르고 크기를 맞춘 것입니다. 실제 동물이나 사람을 녹음한 소리가 아닙니다.
+
+`baa`, `lamb`, `wolfgrowl`, `wolfsnarl`, `wolfyelp`, `howl`, `beargrowl`, `bearroar`, `liongrowl`, `lionroar`, `shout`, `grunt`, `hurt`, `cheer`, `shofar`, `block`, `slam`, `swing`, `whirl`, `loose`, `hit`, `pebble`, `ignite`
 
 ## 모션캡처
 `assets/anim/human.json`은 CMU Graphics Lab Motion Capture Database(BVH 변환: Bruce Hahne)의 동작을 골라 게임 뼈대에 맞게 옮긴 것입니다. 자유롭게 쓸 수 있는 자료입니다.
