@@ -33,7 +33,8 @@ export const G = {
   stats: { time: 0, hits: 0, throws: 0, falls: 0 },
   save: Object.assign({ unlocked: 1, music: .7, sfx: .8, sens: 1, quality: 'auto', look: 'paint', stage: 0, skills: [], verses: [], level: 'normal' }, saved),
 };
-export const persist = () => { try { localStorage.setItem('david.save', JSON.stringify(G.save)); } catch { /* 저장소를 쓸 수 없는 환경 */ } };
+let saved_ = null; export const onPersist = fn => { saved_ = fn; };
+export const persist = () => { saved_?.(); try { localStorage.setItem('david.save', JSON.stringify(G.save)); } catch { /* 저장소를 쓸 수 없는 환경 */ } };
 
 // 스토리 스크립트용 비동기 도구. 장을 다시 불러오면 tasks를 비우므로 이전 스크립트는 그대로 멈춘다
 export const tasks = new Set();

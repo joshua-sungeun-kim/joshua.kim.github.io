@@ -83,3 +83,9 @@ label{display:grid;grid-template-columns:112px 1fr;align-items:center;min-height
 body[data-mode=choose] :is(#cap,#toast,#tip,#goal){visibility:hidden}
 @media(max-height:480px) and (min-width:600px){#pause .panel{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}#pause h2{grid-column:1/-1}}
 #help .panel{width:min(860px,94vw);max-width:none}@media(min-width:900px){#help .keys{gap:9px 24px}}
+
+/* 계정 */
+#account p{margin:0 0 12px;font-size:17px;line-height:1.6}#account a{color:inherit;text-underline-offset:3px}#acctMsg:empty,#acctState:empty{display:none}#acctOn button{display:block}
+#account .with{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:340px;margin:0 0 10px;font:700 17px/1.3 system-ui,sans-serif;border-radius:10px}#account .with[hidden]{display:none}#account .with svg{width:21px;height:21px}
+#with-kakao,#with-kakao:hover,#with-kakao:focus-visible{background:#FEE500!important;color:#000000d9}#with-google,#with-google:hover,#with-google:focus-visible{background:#fff!important;color:#1f1f1f}
+@media(max-height:480px) and (min-width:600px){#title nav{grid-template-columns:auto auto;justify-content:start;column-gap:14px}#cont{grid-column:1/-1}}

@@ -10,6 +10,7 @@ import { titleScene, startChapter } from './story.js';
 import { ground } from './world.js';
 import { stopHarp } from './harp.js';
 import { need, prefetch, useSmallTextures } from './assets.js';
+import { initAccount } from './account.js';
 
 let paused = null;
 function sim(dt) { // 게임 시간 dt만큼 한 번 진행
@@ -56,4 +57,4 @@ await step('빛과 하늘을 준비하고 있습니다', .03); setQuality(); use
 await need(0, p => { $('loadT').textContent = `들판을 불러오고 있습니다 ${Math.round(p * 100)}%`; $('loadF').style.transform = `scaleX(${.05 + p * .75})`; });
 await step('들판을 가꾸고 있습니다', .85); titleScene(); updateUI(0);
 await step('양 떼를 풀어놓고 있습니다', .92); updateCamera(.016, .016); compile(); render(G.player.pos);
-await step('준비되었습니다', 1); refresh(); $('load').classList.add('off'); ui.screen('title'); last = performance.now(); requestAnimationFrame(frame); prefetch();
+await step('준비되었습니다', 1); refresh(); $('load').classList.add('off'); ui.screen('title'); last = performance.now(); requestAnimationFrame(frame); prefetch(); initAccount(refresh);
