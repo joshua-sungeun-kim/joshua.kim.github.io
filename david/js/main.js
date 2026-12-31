@@ -30,7 +30,7 @@ function frame(now) {
   sim(clamp(ms / 1000, .001, .05)); if (G.player && G.level) render(G.player.pos);
 }
 
-function pause() { paused = G.mode; G.mode = 'pause'; document.body.dataset.mode = 'pause'; clearInput(); freePointer(); suspendAudio(true); ui.screen('pause'); }
+function pause() { paused = G.mode; G.mode = 'pause'; document.body.dataset.mode = 'pause'; clearInput(); freePointer(); suspendAudio(true); ui.way(); ui.screen('pause'); }
 function resume() { if (!paused) return; G.mode = paused; paused = null; clearInput(); suspendAudio(false); ui.screen(null); lockPointer(); last = performance.now(); }
 function toTitle() { stopHarp(); paused = null; suspendAudio(false); freePointer(); document.body.classList.remove('letter'); ui.boss(null); titleScene(); refresh(); ui.fade(0, .8); ui.screen('title'); }
 function begin(n, stage = 0) { stopHarp(); startAudio(); G.prompter = G.onAct = null; paused = null; suspendAudio(false); document.body.classList.remove('letter'); lockPointer(); startChapter(n, stage); }
@@ -38,7 +38,7 @@ function begin(n, stage = 0) { stopHarp(); startAudio(); G.prompter = G.onAct = 
 const STAGE = ['', '흩어진 양', '쉴만한 물가', '밤 파수'];
 const NAMES = ['', '푸른 초장', '음침한 골짜기', '엘라 골짜기'];
 function refresh() {
-  const c = G.save.chapter; $('cont').hidden = !c; $('cont').textContent = c ? `이어하기: ${c}장 ${c === 1 && G.save.stage ? STAGE[G.save.stage] : NAMES[c]}` : ''; $('new').classList.toggle('main', !c);
+  const c = G.save.chapter; $('cont').hidden = !c; $('contS').textContent = c ? `${c}장 ${c === 1 && G.save.stage ? STAGE[G.save.stage] : NAMES[c]}` : ''; $('new').classList.toggle('main', !c);
   document.querySelectorAll('#chapters [data-ch]').forEach(b => { const n = +b.dataset.ch; b.disabled = n > G.save.unlocked; b.querySelector('small').textContent = n > G.save.unlocked ? '앞 장을 마치면 열립니다' : ['', '흩어진 양을 찾고 밤새 양 우리를 지킵니다', '늑대와 곰, 사자가 도사린 밤길입니다', '매끄러운 돌 다섯을 들고 골리앗 앞에 섭니다'][n]; });
 }
 let back = 'title'; const open = id => { back = G.mode === 'pause' ? 'pause' : 'title'; ui.screen(id); };

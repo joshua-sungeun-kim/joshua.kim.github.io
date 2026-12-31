@@ -70,6 +70,7 @@ python3 -m http.server 8000
 - `assets/mdl` 모델은 meshopt로 압축한 glTF JSON과 webp 텍스처입니다. `.glb`는 아티팩트에서 막히므로 쓰지 마세요. 군중 병사(`c_*`) 노멀맵의 파란 채널은 금속도입니다
 - 다윗(`david.json`) 망토 자락의 단은 `capeTrim` 머티리얼이고 `cape`와 같은 바람 셰이더를 받습니다. 둘 중 하나만 고치면 단이 망토에서 떨어집니다
 - 골리앗(`goliath.json`)의 `hairTop` 메시는 투구에 가려지는 머리카락입니다. 투구가 벗겨질 때만 보입니다. 투구 크기는 이 머리에 맞춰져 있으니 `gear.json`과 함께 바꾸세요
+- 화면 UI는 Subframe 프로젝트(https://app.subframe.com/32c7b89f0eab)의 시안을 `index.html`과 `style.css`로 옮긴 것입니다. 아이콘은 `index.html`의 `#i-*` 심볼을 함께 쓰고, 골리앗의 방패·창·투구 표시(`#gear`)는 `phase`를 따릅니다. 터치 화면의 행동 단추는 `G.prompt`가 있을 때만 나타납니다
 - 줌은 `js/input.js`가 휠, `+`/`-`, 두 손가락, 십자키 입력을 `I.zoom`에 모으고 `js/camera.js`가 배율(.42~2.2)로 바꿔 `G.save.zoom`에 저장합니다
 - 조작: 이동은 방향키와 WASD, 점프는 `Space`, 구르기는 `Q`입니다. 방향키는 `K`로 조준하는 동안에만 겨냥에 쓰입니다(`js/input.js`). 점프는 `Player.jump`/`fly`가 처리하고, 땅에서 뜬 높이 `lift`가 .25를 넘으면 충격파(`wave`)를 피합니다. 조작을 바꾸면 조작법 화면과 게임 안 안내도 함께 고치세요
 - 방문 통계는 두 `index.html`의 Google 태그 관리자(`GTM-M22JRPRB`, 안에 GA4 ID가 들어 있음)로 모으며 실제 사이트 주소에서만 켜집니다. GA4 태그를 따로 더 붙이면 두 번 집계됩니다. 게임 진행은 `state.js`의 `track()`으로 남깁니다
