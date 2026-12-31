@@ -43,7 +43,7 @@ export async function need(small, onProgress) {
   let done = 0; const jobs = [
     layers('c', true, small ? 512 : 1024).then(t => { A.tex.color = t; }), layers('n', false, small ? 512 : 1024).then(t => { A.tex.normal = t; }),
     image(`${david}tex/blades.webp`).then(m => { const t = new T.Texture(m); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; t.needsUpdate = true; A.tex.blades = t; }),
-    sky('rain'), sky('gold'), sky('clear'), ...['olive', 'olive2', 'oak', 'bush', 'broom', 'rockA', 'rockB', 'rockC', 'rockD', 'stones'].map(n => model(n, david)), model('man', here), model('cars', here), model('bag', here), model('folk', here),
+    sky('rain'), sky('gold'), sky('clear'), ...['olive', 'olive2', 'oak', 'bush', 'broom', 'rockA', 'rockB', 'rockC', 'rockD', 'stones'].map(n => model(n, david)), model('hero', here), model('cars', here), model('folk', here),
     again(async () => { const r = await fetch(`${david}anim/human.json`); if (!r.ok) throw new Error(`anim ${r.status}`); A.anim = await r.json(); }), props('tent'),
   ];
   await Promise.all(jobs.map(j => j.then(() => onProgress?.(++done / jobs.length))));
@@ -71,6 +71,7 @@ const M = {}, tl = new T.TextureLoader(), rough = sh => {
 const FLAT = { paint: [1, .55, 0], gloss: [1, .16, 0], metal: [1, .32, 1], brass: [0xd7a24a, .24, 1], gold: [0xffc24d, .2, 1], steel: [0xaab0b4, .34, 1], black: [0x17191c, .5, 0], paper: [1, .9, 0], glass: [0x9fc0c8, .06, 0], rubber: [0x101112, .85, 0] };
 export function M_(n) {
   if (M[n]) return M[n]; if (FLAT[n]) { const [c, r, m] = FLAT[n]; const q = new T.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: m }); if (c !== 1) q.color.set(c); if (n === 'glass') Object.assign(q, { transparent: true, opacity: .28, depthWrite: false, envMapIntensity: 1.6 }); return M[n] = mat(q); }
+  if (n === 'grain') { const x = tl.load(`${here}tex/grain.webp`); x.wrapS = x.wrapT = T.RepeatWrapping; x.anisotropy = 4; return M[n] = x; }
   const t = k => { const x = tl.load(`${here}tex/${n}_${k}.webp`); x.wrapS = x.wrapT = T.RepeatWrapping; x.anisotropy = 8; if (k === 'c') x.colorSpace = T.SRGBColorSpace; return x; };
   return M[n] = mat(new T.MeshStandardMaterial({ map: t('c'), normalMap: t('n'), vertexColors: true, metalness: { iron: .6, rust: .5 }[n] || 0, side: n === 'canvas' ? T.DoubleSide : T.FrontSide }), rough);
 }

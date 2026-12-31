@@ -1,6 +1,6 @@
 // 시작, 조작, 이동, 고치기, 지도, 카메라
 import { T, V, U, ground, roadAt, roadDir, nearRoad, roadLen, prog, landColor, clamp, lerp, smooth, damp, angleTo } from './land.js';
-import { STOPS, RIDES } from './data.js';
+import { STOPS, RIDES, GEAR } from './data.js';
 import * as snd from './sound.js';
 import { lang, tr, of, onLang, setLang } from './lang.js';
 
@@ -145,7 +145,7 @@ function step(dt) {
   // 장소에 들어서면 내려서 걷는다
   const want = mode === 'intro' || (nd < 13.5 && !trip) || (trip && trip.f * trip.dur > trip.dur - .7 && trip.face !== undefined) ? 0 : rideAt(nr.t);
   if (want !== me.ride || time === dt) { if (want > me.ride && want > (me.best || 0)) { me.best = want; toast(tr(...RIDES[want])); if (want > 2) snd.play('carstart', .5); } me.ride = want; man.set(want); }
-  man.dress(nr.t < .25 ? 0 : nr.t < .6 ? 1 : 2);
+  { let g = 0; while (g < GEAR.length - 1 && nr.t > GEAR[g + 1][0]) g++; man.dress(g); if (g > (me.gear || 0) && mode === 'play') { me.gear = g; toast(tr(GEAR[g][1], GEAR[g][2])); snd.play('latch', .5); } }
 
   if (trip) {
     const a = trip; a.f = Math.min(1, a.f + dt / a.dur); const e = smooth(0, 1, a.f), t = lerp(a.from, a.to, e), sec = a.f * a.dur, p = roadAt(t), old = me.pos.clone();

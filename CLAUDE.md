@@ -90,8 +90,9 @@ python3 -m http.server 8000
 ## 경력 여정: `journey/`
 이력서를 3D 길로 만든 독립된 페이지입니다(배포 주소는 사이트의 `/journey/`). `david/`의 three.js(`vendor/three.min.js`), 땅과 풀 텍스처, 나무·바위 모델, 걷는 동작(`assets/anim/human.json`)을 함께 쓰므로 그 파일을 옮기거나 지우면 여기도 깨집니다. 로컬에서는 HTTP 서버로 여세요.
 - 글은 모두 `js/data.js`의 `STOPS`에 있습니다. 카드, 표지판, 지도, ‘글로 읽기’가 이 표를 함께 씁니다. 이력서에 적힌 사실만 쓰고 연봉, 연락처, 비공개 고객사 이름은 넣지 마세요. 저장소가 공개되어 있습니다. KT 음악 시스템은 특허가 아니라 소프트웨어 저작 등록입니다
-- `js/main.js` 진행·카메라·조작·화면, `js/land.js` 지형 높이와 길, `js/world.js` 땅·풀·나무·바다·비, `js/engine.js` 렌더링과 시대별 조명, `js/places.js` 장소 10곳, `js/kit.js` 건물 재질과 조립 도구, `js/rider.js` 주인공 옷과 탈것, `js/rig.js` 사람 움직임, `js/sound.js` 소리, `js/assets.js` 파일 로딩(소품은 `tent`, `mid`, `late` 순서로 나눠 받음)
+- `js/main.js` 진행·카메라·조작·화면, `js/land.js` 지형 높이와 길, `js/world.js` 땅·풀·나무·바다·비, `js/engine.js` 렌더링과 시대별 조명, `js/places.js` 장소 10곳, `js/kit.js` 건물 재질과 조립 도구, `js/rider.js` 주인공 장비와 탈것, `js/rig.js` 사람 움직임, `js/sound.js` 소리, `js/assets.js` 파일 로딩(소품은 `tent`, `mid`, `late` 순서로 나눠 받음)
 - `PLACES[id]`는 `nodes`(고칠 지점), `solids`(부딪히는 곳), `lamp`, `update(k, u)`를 돌려줍니다. `nodes` 개수는 `STOPS`의 `fix` 개수와 같아야 합니다
+- 주인공(`hero.json`)은 한 모델 안에 장비 조각이 이름별로 들어 있고, `js/data.js`의 `GEAR` 위치를 지날 때마다 `js/rider.js`의 `PIECE` 표에 따라 켜고 끕니다(0 맨손과 천 배낭, 1 장갑·부츠·공구 벨트, 2 조끼·고글, 3 하네스·무릎 보호대·등불, 4 동력 배낭). 장비의 색, 거칠기, 금속, 빛, 결은 텍스처가 아니라 정점 속성(`COLOR_0`, `_MR`)에 있습니다
 - 흑백에서 색이 돌아오는 효과는 안개 셰이더에 끼워 넣은 것입니다. 안개를 받는 새 재질은 `mat()`으로 감싸야 합니다. `transmission`을 쓰면 장면을 한 번 더 그리므로 유리는 투명도로만 표현하세요
 - 한국어와 영어를 함께 씁니다(`js/lang.js`, 주소에 `?lang=en`을 붙이면 영어로 열림). 코드 안의 글은 `tr('한국어', 'English')`, HTML은 `data-en`, 장소 글은 `STOPS`의 `en`에 있습니다. 글을 고치면 두 언어를 같이 고치세요. 3D 간판은 `panel()`이 언어가 바뀔 때 다시 그립니다. 영어 회사 이름과 직함은 영문 이력서를 따릅니다
 - 내레이션은 `js/sound.js`의 `SAY`·`SAY_EN`(자막과 길이)과 `assets/voice`·`assets/voice/en`이 짝입니다. 문장을 고치면 목소리도 다시 만들고 길이를 맞추세요

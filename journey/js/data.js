@@ -88,3 +88,5 @@ export const STOPS = [
   },
 ];
 export const RIDES = [['', ''], ['자전거를 얻었습니다', 'You got a bicycle'], ['스쿠터를 얻었습니다', 'You got a scooter'], ['작은 차를 얻었습니다', 'You got a small car'], ['전기차를 얻었습니다', 'You got an electric car']];
+// 여행자의 장비: [이 위치(0~1)를 지나면 갖춤, 한국어 안내, 영어 안내]. 조각은 rider.js의 PIECE가 고른다
+export const GEAR = [[0, '', ''], [.24, '작업 장갑과 공구 벨트를 갖췄습니다', 'Gloves and a tool belt'], [.44, '가죽 조끼와 고글을 갖췄습니다', 'A leather vest and goggles'], [.64, '하네스와 무릎 보호대를 갖췄습니다', 'A harness and knee guards'], [.855, '동력 배낭을 갖췄습니다', 'A power pack']];
