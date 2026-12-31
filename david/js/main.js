@@ -32,8 +32,8 @@ function frame(now) {
 
 function pause() { paused = G.mode; G.mode = 'pause'; document.body.dataset.mode = 'pause'; clearInput(); freePointer(); suspendAudio(true); ui.way(); ui.screen('pause'); }
 function resume() { if (!paused) return; G.mode = paused; paused = null; clearInput(); suspendAudio(false); ui.screen(null); lockPointer(); last = performance.now(); }
-function toTitle() { stopHarp(); paused = null; suspendAudio(false); freePointer(); document.body.classList.remove('letter'); ui.boss(null); titleScene(); refresh(); ui.fade(0, .8); ui.screen('title'); }
-function begin(n, stage = 0) { stopHarp(); startAudio(); G.prompter = G.onAct = null; paused = null; suspendAudio(false); document.body.classList.remove('letter'); lockPointer(); startChapter(n, stage); }
+function toTitle() { stopHarp(); paused = null; suspendAudio(false); freePointer(); document.body.classList.remove('letter'); ui.boss(null); ui.hush(); titleScene(); refresh(); ui.fade(0, .8); ui.screen('title'); }
+function begin(n, stage = 0) { stopHarp(); startAudio(); G.prompter = G.onAct = null; paused = null; suspendAudio(false); ui.hush(); document.body.classList.remove('letter'); lockPointer(); startChapter(n, stage); }
 
 const STAGE = ['', '흩어진 양', '쉴만한 물가', '밤 파수'];
 const NAMES = ['', '푸른 초장', '음침한 골짜기', '엘라 골짜기'];
@@ -47,8 +47,8 @@ document.addEventListener('click', e => {
   if (a === 'cont') begin(G.save.chapter, G.save.chapter === 1 ? G.save.stage : 0); if (a === 'new') begin(1); if (a === 'chapter') begin(+b.dataset.ch); if (a === 'open') { if (b.dataset.to === 'scroll') ui.scroll(); open(b.dataset.to); } if (a === 'back') ui.screen(back); if (a === 'resume') resume(); if (a === 'restart') begin(G.chapter); if (a === 'title') toTitle();
 });
 addEventListener('keydown', e => { if (e.code === 'Escape' && document.querySelector('.screen.sub.on')) { e.stopPropagation(); ui.screen(back); I.hit.pause = false; } });
-for (const id of ['music', 'sfx', 'sens', 'quality', 'level', 'look']) { const el = $(id); el.value = G.save[id]; el.addEventListener('input', () => { G.save[id] = el.type === 'range' ? +el.value : el.value; persist(); setVolumes(); if (id === 'quality' || id === 'look') { setQuality(); G.lookDirty = true; } }); }
-document.addEventListener('visibilitychange', () => { if (document.hidden && ['play', 'cine', 'harp'].includes(G.mode)) pause(); });
+for (const id of ['music', 'sfx', 'voice', 'sens', 'quality', 'level', 'look']) { const el = $(id); el.value = G.save[id]; el.addEventListener('input', () => { G.save[id] = el.type === 'range' ? +el.value : el.value; persist(); setVolumes(); if (id === 'quality' || id === 'look') { setQuality(); G.lookDirty = true; } }); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && ['play', 'cine', 'harp'].includes(G.mode)) pause(); else if (!paused) suspendAudio(document.hidden); });
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); $('load').classList.remove('off'); $('loadT').textContent = '그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'; });
 
 G.dev = { sim, render: () => render(G.player.pos), begin, camera, quality, ground, I };
