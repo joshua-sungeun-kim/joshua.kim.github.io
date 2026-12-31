@@ -2,6 +2,7 @@
 import { G, clamp, rand, dist2 } from './state.js';
 import { camera } from './engine.js';
 import { streamX, streamZ } from './world.js';
+import { PSALM23 } from './lore.js';
 
 let ctx, master, music, duck, sfx, wet, noiseBuf, harpBuf, wind, windGain;
 const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -56,7 +57,7 @@ const MOODS = {
 };
 function m(line, step, st, t, fn) { const n = line[step % line.len]; n && fn(n[0], n[1]); }
 let mood = null, step = 0, next = 0;
-export function setMusic(name) { if (mood === name) return; mood = name; step = 0; if (!ctx) return; next = ctx.currentTime + .25; bad.delete(name); cue(name, spot[name] || 0, FIGHT.has(name) ? .5 : 1.8); }
+export function setMusic(name) { if (mood === name) return; mood = name; step = 0; if (!ctx) return; if (army && name !== 'glory') { army.g.gain.setTargetAtTime(0, ctx.currentTime, .5); army = null; } next = ctx.currentTime + .25; bad.delete(name); cue(name, spot[name] || 0, FIGHT.has(name) ? .5 : 1.8); }
 // 음악 파일은 재생기 두 개를 번갈아 써서 곡이 바뀔 때와 끝에서 처음으로 돌아갈 때 겹쳐 잇는다. 싸움 음악은 늘 처음부터, 나머지는 멈춘 곳부터 이어진다
 const TRACKS = new Set(['pasture', 'dusk', 'night', 'battle', 'boss', 'tense', 'glory']), FIGHT = new Set(['battle', 'boss', 'tense', 'glory']), JOIN = 3, decks = [], bad = new Set(), spot = {};
 let deck = 0;
@@ -107,15 +108,16 @@ const REC = {
   step: { n: 5, v: 0.11, r: [.9, 1.12], send: 0 }, splash: { n: 4, v: 0.2, r: [.9, 1.15] }, land: { n: 3, v: 0.75, r: [.9, 1.05] }, jump: { f: 'cloth', n: 3, v: 0.18, r: [1.05, 1.2] }, dodge: { f: 'cloth', n: 3, v: 0.26, r: [.75, .9] },
   whirl: { n: 2, v: .11, r: [1.1, 1.25] }, throw: { f: 'loose', n: 3, v: .6, r: [.94, 1.06] }, swing: { n: 4, v: .2, r: [.94, 1.08] }, heavy: { f: 'swing', s: 'swing', n: 4, v: .4, r: [.6, .7] }, hit: { n: 2, v: 1.6, r: [.9, 1.1] }, stone: { n: 5, v: 0.26, r: [1.1, 1.35] }, clang: { n: 3, v: 0.85, r: [.85, 1] }, parry: { f: 'block', n: 3, v: 1.7, r: [.92, 1.02] },
   slam: { n: 3, v: 2.2, r: [.85, 1] }, jar: { n: 3, v: .7, r: [.8, 1] }, fire: { f: 'ignite', n: 2, v: 1.3, r: [.95, 1.05] }, pebble: { s: 'stone', n: 3, v: .6, r: [.94, 1.08] }, pick: { n: 1, v: .5, r: [1, 1.1], mix: true }, ui: { n: 1, v: 0.2, r: [1, 1.05] },
-  hurt: { n: 4, v: 1.3, r: [.95, 1.04] }, shout: { n: 3, v: 1, r: [.68, .75], send: .4 }, grunt: { s: 'growl', n: 3, v: .8, r: [.66, .74] }, cheer: { n: 2, v: .45, r: [.97, 1.03], send: .1 }, shofar: { n: 2, v: .35, r: [.7, .74], send: .6 },
+  hurt: { n: 6, v: 1.2, r: [.96, 1.03] }, shout: { n: 3, v: 1.3, r: [.95, 1.04], send: .5 }, grunt: { s: 'growl', n: 3, v: 1.1, r: [.94, 1.05] }, gfall: { s: 'shout', n: 1, v: 1.5, r: [1, 1], send: .7 }, victory: { s: 'cheer', n: 1, v: 1.55, r: [1, 1], send: .3 }, cheer: { n: 2, v: .45, r: [.97, 1.03], send: .1 }, shofar: { n: 2, v: .35, r: [.7, .74], send: .6 },
   baa: { n: 4, v: .4, r: [.94, 1.06] }, lamb: { n: 3, v: .35, r: [.95, 1.06] }, howl: { n: 3, v: .4, r: [.94, 1.04], send: .6 },
   wolfgrowl: { s: 'growl', n: 4, v: .7, r: [.95, 1.06] }, wolfsnarl: { s: 'bark', n: 4, v: .65, r: [.95, 1.06] }, wolfyelp: { s: 'bark', n: 3, v: .6, r: [.94, 1.05] },
   beargrowl: { s: 'growl', n: 3, v: .8, r: [.92, 1.03] }, bearroar: { s: 'roar', n: 3, v: 1.8, r: [.92, 1.02], send: .35 }, liongrowl: { s: 'growl', n: 3, v: .8, r: [.94, 1.04] }, lionroar: { s: 'roar', n: 3, v: 2, r: [.94, 1.03], send: .45 },
 };
+let army = null; // 골리앗이 쓰러진 뒤 울려 퍼지는 함성. 다윗이 말하는 동안에는 작아진다
 const BEDS = ['birds', 'crickets', 'wind', 'fire', 'water', 'crowd'], buf = {}, bed = {};
 const fetchSound = async (file, key = file) => { try { const r = await fetch(new URL(`../assets/snd/${file}.mp3`, import.meta.url)); if (r.ok) buf[key] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch { /* 합성음으로 대신한다 */ } };
 async function loadSounds() {
-  for (const f of new Set(Object.values(VOICE))) fetchSound('voice/' + f);
+  for (const f of new Set([...Object.values(VOICE), ...Object.values(BARK).flatMap(b => b.f)])) fetchSound('voice/' + f);
   const files = new Set(['heart0', 'owl0']); for (const k in REC) for (let i = 0; i < REC[k].n; i++) files.add((REC[k].f || k) + i);
   await Promise.all([...files].map(f => fetchSound(f))); ready = true;
   for (const k of BEDS) { await fetchSound(k); if (!buf[k]) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = loopable(buf[k]); s.loop = true; g.gain.value = 0; s.connect(g).connect(sfx); s.start(); bed[k] = g; }
@@ -129,11 +131,11 @@ function loopable(b) {
 let ready = false; const last = {};
 function sample(name, v, at, who) {
   const R = REC[name]; if (!R) return false; let i = Math.floor(rand(R.n)); if (R.n > 1 && i === last[name]) i = (i + 1) % R.n; last[name] = i;
-  const b = buf[(R.f || name) + i]; if (!b) return false; const s = one(b, R.v * v, rand(...R.r) * (who?.kind === 'alpha' ? .88 : 1), at, R.send ?? .18); if (who) { hush(who); who.cry = s; } return true;
+  const b = buf[(R.f || name) + i]; if (!b) return false; const s = one(b, R.v * v, rand(...R.r) * (who?.kind === 'alpha' ? .88 : 1), at, R.send ?? .18); if (who) { hush(who); who.cry = s; } if (name === 'victory') { army = s; army.v = R.v * v; duck.gain.setTargetAtTime(.4, ctx.currentTime, .15); duck.gain.setTargetAtTime(1, ctx.currentTime + 7, 1.5); s.s.onended = () => { if (army === s) army = null; }; } return true;
 }
-function one(b, v, rate = 1, at = null, send = .2) {
-  const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.(), w = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; w.gain.value = send * G.save.sfx; const d = at && G.player ? Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z) : 0; s.connect(d > 6 ? filt('lowpass', 15000 * Math.exp((6 - d) / 16) + 900, .3, g) : g); g.connect(w).connect(wet);
-  if (p) { p.pan.value = side(at); g.connect(p).connect(sfx); } else g.connect(sfx); s.start(); return { s, g };
+function one(b, v, rate = 1, at = null, send = .2, out = sfx) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.(), w = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; w.gain.value = send * (out === sfx ? G.save.sfx : 1); const d = at && G.player ? Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z) : 0; s.connect(d > 6 ? filt('lowpass', 15000 * Math.exp((6 - d) / 16) + 900, .3, g) : g); g.connect(w).connect(wet);
+  if (p) { p.pan.value = side(at); g.connect(p).connect(out); } else g.connect(out); s.start(); return { s, g };
 }
 // 한 마리가 새로 울면 먼저 내던 울음은 끊는다
 function hush(who) { const c = who.cry; if (!c) return; c.g.gain.setTargetAtTime(0, ctx.currentTime, .04); c.s.stop(ctx.currentTime + .3); who.cry = null; }
@@ -186,13 +188,42 @@ const VOICE = {
   '역시 너였구나.': 'itsyou',
   '하나, 둘, 셋… 여섯. 막내 어린양이 없어!': 'count',
   '저 울음소리… 골짜기 쪽이야. 혼자 둘 수는 없어.': 'valley',
+  '늑대 울음소리… 가까워.': 'near',
+  '곰이다…! 물러서지 않겠어.': 'bear',
+  '조금만 기다려. 내가 갈게.': 'wait',
+  '그 어린양은 내줄 수 없다!': 'mine',
+  '매끄러운 돌 다섯. 이거면 충분해.': 'five',
+  '내가 사망의 음침한 골짜기로 다닐찌라도 해를 두려워하지 않을 것은 주께서 나와 함께 하심이라': 'shadow',
+  '내가 따라가서 그것을 치고 그 입에서 새끼를 건져내었고': 'rescued',
+  '여호와께서 나를 사자의 발톱과 곰의 발톱에서 건져내셨은즉 나를 이 블레셋 사람의 손에서도 건져내시리이다': 'claws',
+  '너는 칼과 창과 단창으로 내게 오거니와 나는 만군의 여호와의 이름으로… 네게 가노라': 'name',
+  '여호와의 구원하심이 칼과 창에 있지 아니함을 이 무리로 알게 하리라': 'notsword',
+  '전쟁은 여호와께 속한 것인즉 그가 너희를 우리 손에 붙이시리라': 'lords',
+  [PSALM23[0]]: 'ps0', [PSALM23[1]]: 'ps1', [PSALM23[2]]: 'ps2', [PSALM23[3]]: 'ps3', [PSALM23[4]]: 'ps4', [PSALM23[5]]: 'ps5',
 };
 let talk = null;
 export function speak(text) {
   if (!ctx) return 0; const t = ctx.currentTime; if (talk) { talk.g.gain.setTargetAtTime(0, t, .03); talk.s.stop(t + .2); talk = null; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, .3); }
+  if (VOICE[text]) for (const who in mouth) shutUp(who);
   const b = buf['voice/' + VOICE[text]]; if (!b || ctx.state !== 'running') return 0; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 1.6 * G.save.voice; s.connect(g).connect(master); s.start(); talk = { s, g }; s.onended = () => { if (talk?.s === s) talk = null; };
-  duck.gain.cancelScheduledValues(t); if (G.save.voice) { duck.gain.setTargetAtTime(.45, t, .08); duck.gain.setTargetAtTime(1, t + b.duration, .4); } return b.duration;
+  duck.gain.cancelScheduledValues(t); if (G.save.voice) { duck.gain.setTargetAtTime(.45, t, .08); duck.gain.setTargetAtTime(1, t + b.duration, .4); if (army) { army.g.gain.setTargetAtTime(army.v * .3, t, .15); army.g.gain.setTargetAtTime(army.v, t + b.duration, .5); } } return b.duration;
 }
+
+// 싸우는 중의 외침: 자막 없이 내고, 자막 대사가 나오는 동안에는 쉰다. 같은 사람이 겹쳐 말하지 않으며 gap초 안에는 같은 종류를 되풀이하지 않는다
+const BARK = {
+  kiai: { who: 'david', f: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => 'd_kiai' + i), v: 1.4, gap: .3 },
+  take: { who: 'david', f: ['d_take'], v: 1.3, gap: 7 }, got: { who: 'david', f: ['d_got'], v: 1.2, gap: 6 }, nope: { who: 'david', f: ['d_never'], v: 1.3, gap: 4 },
+  drive: { who: 'david', f: ['d_back', 'd_away'], v: 1.3, gap: 7 }, flock: { who: 'david', f: ['d_flock', 'd_back', 'd_away'], v: 1.3, gap: 7 }, still: { who: 'david', f: ['d_still'], v: 1.4, gap: 25, cut: true },
+  threat: { who: 'goliath', f: ['g_die', 'g_come', 'g_birds', 'g_run'], v: 1.9, gap: 3.5 }, gloat: { who: 'goliath', f: ['g_laugh0', 'g_laugh1', 'g_only'], v: 1.8, gap: 4 },
+  shield: { who: 'goliath', f: ['g_worm'], v: 2, gap: 0, cut: true }, spear: { who: 'goliath', f: ['g_sword'], v: 2, gap: 0, cut: true }, helm: { who: 'goliath', f: ['g_dare'], v: 1.9, gap: 0, cut: true },
+};
+const mouth = {};
+export function bark(kind, at = null, chance = 1) {
+  if (!ctx || ctx.state !== 'running' || talk || !G.save.voice || Math.random() > chance) return false; const B = BARK[kind], t = ctx.currentTime, m = mouth[B.who] ||= { end: 0 }; if ((!B.cut && t < m.end) || t < (B.next || 0)) return false;
+  let i = Math.floor(rand(B.f.length)); if (B.f.length > 1 && i === B.was) i = (i + 1) % B.f.length; const b = buf['voice/' + B.f[i]], v = vol(at); if (!b || v <= .02) return false; B.was = i; shutUp(B.who); const r = B.who === 'david' ? rand(.98, 1.03) : rand(.97, 1.01);
+  m.on = one(b, B.v * v * G.save.voice, r, at, B.who === 'david' ? .12 : .4, master); m.end = t + b.duration / r; B.next = m.end + B.gap; return true;
+}
+function shutUp(who) { const m = mouth[who]; if (!m?.on || ctx.currentTime > m.end) return; m.on.g.gain.setTargetAtTime(0, ctx.currentTime, .03); m.end = 0; }
 
 // 수금 연주 놀이에서 직접 뜯는 소리
 export function pluck(m, v = .6) { if (ctx?.state === 'running') I.harp(m, ctx.currentTime + .002, v, sfx); }
