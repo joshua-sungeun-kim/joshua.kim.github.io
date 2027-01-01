@@ -100,3 +100,12 @@ python3 -m http.server 8000
 - `?test`를 붙이면 화면이 저절로 돌지 않고 `window.J.step(초)`와 `J.snap()`으로 한 프레임씩 확인할 수 있습니다
 - 글꼴은 KS X 1001 한글만 남긴 도현체와 Pretendard(둘 다 OFL)입니다. 라이선스는 `fonts/LICENSE.txt`에 있습니다
 - 화면 UI 시안은 Subframe 프로젝트(https://app.subframe.com/32c7b89f0eab)의 "여정 화면" 캔버스에 있습니다
+
+## 솔로몬 메이커: `solomon/`
+솔로몬을 지혜의 왕으로 키우는 선택형 이야기 게임입니다(배포 주소는 사이트의 `/solomon/`). 빌드 과정과 라이브러리가 없고, `ui.js`, `story.js`, `theater.js`, `minigames.js`, `game.js`를 일반 스크립트로 순서대로 불러옵니다.
+- 이야기, 점수, 엔딩, 장면극 대본은 모두 `story.js`에 있습니다. `STORY`의 `choices`는 첫 번째가 가장 좋은 답이고 화면에서는 섞여 나옵니다. 항목은 `[글, 지혜 점수, {j 공의, m 사랑, r 경외}, 결과, "vain"]`입니다
+- 일곱 날의 순서는 `CHAPTERS`의 `steps`입니다. 글자는 `STORY`의 `id`, 배열은 `[미니게임, 난이도 1~3]`입니다. 이야기를 더하거나 빼면 게이지 기준(`MAXW`)은 저절로 맞춰집니다
+- 저장은 `localStorage`의 `solomon-maker-v2`이고 진행 위치를 번호가 아니라 이름(`at`)으로 남깁니다. `id`를 바꾸면 이어서 하던 사람의 진행이 사라집니다. `V1_ORDER`는 첫 버전의 저장을 옮기는 데 쓰니 지우지 마세요
+- 장면극(`theater.js`)은 그림 `img/b*.jpg` 위에 인형 `img/p-*.webp`를 움직입니다. `x`는 화면 너비, `h`는 화면 높이의 퍼센트입니다. 인형이 그림 속 인물을 가리지 않는지 확인하세요. 움직임 줄이기 설정에서는 저절로 넘어가지 않습니다
+- 미니게임(`minigames.js`)은 `start(box, lv, finish)` 하나로 움직이고 `finish(별 0~3, 한마디)`로 끝냅니다. 백향목의 첫 숫자는 계산해 둔 최소 횟수라 판을 바꾸면 다시 계산하세요
+- 성경 본문은 개역한글(1961)을 원문과 대조해 쓰고, 민담과 창작은 `kind`에 밝힙니다. 에셋을 바꾸면 `solomon/CREDITS.md`도 고치세요

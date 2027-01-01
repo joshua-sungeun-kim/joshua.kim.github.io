@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>솔로몬 메이커</title>
-<meta name="claude:search" content="어수룩한 소년 솔로몬을 지혜의 왕으로 키우는 선택형 이야기 게임. 성경 이야기와 전해 오는 이야기를 읽고 답을 고르면 지혜 게이지가 흰색에서 초록색으로 차고 솔로몬의 얼굴이 바뀐다. 프린세스 메이커 같은 육성 게임, 비주얼 노벨, 여러 엔딩.">
+<meta name="claude:search" content="어수룩한 소년 솔로몬을 지혜의 왕으로 키우는 선택형 이야기 게임. 성경 이야기와 전해 오는 이야기를 읽고 답을 고르면 지혜 게이지가 흰색에서 초록색으로 차고 솔로몬의 얼굴이 바뀐다. 일곱 날로 나뉜 이야기, 장마다 나오는 애니메이션, 수금·재판·저울·항아리·통나무·돌 쌓기·잠언 미니게임, 여러 엔딩. 프린세스 메이커 같은 육성 게임, 비주얼 노벨.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="어수룩한 소년 솔로몬을 지혜의 왕으로 키우는 선택형 이야기 게임">
 <meta property="og:title" content="솔로몬 메이커">
-<meta property="og:description" content="열다섯 번의 선택으로 솔로몬을 지혜의 왕으로 키워 보세요.">
+<meta property="og:description" content="일곱 날의 이야기와 일곱 가지 미니게임으로 솔로몬을 지혜의 왕으로 키워 보세요.">
 <meta property="og:image" content="https://joshua-sungeun-kim.github.io/joshua.kim.github.io/solomon/img/s23.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -36,9 +36,15 @@ button:focus-visible{outline:3px solid #f6c945;outline-offset:2px}
 /* 놀이 화면 */
 #game{max-width:1180px;margin:auto;padding:0 0 32px;display:grid;grid-template-columns:minmax(0,1fr);}
 header{display:flex;align-items:center;justify-content:space-between;color:#fff;padding:8px 16px;gap:10px}
-header strong{font-family:Hahmlet,serif}
+header #home{font-family:Hahmlet,serif;font-weight:800;padding-inline:0}
 header button{padding:6px 10px}
-.scene{aspect-ratio:16/9;background:#132d75 center/cover;position:relative}
+.scene{aspect-ratio:16/9;background:#132d75;position:relative;overflow:hidden}
+.scene .bg,.scene canvas,.cut,.cut-bg{position:absolute;inset:0;width:100%;height:100%;background:center/cover}
+.scene canvas{pointer-events:none}
+.scene .bg{animation:drift 16s ease-in-out infinite alternate}
+@keyframes drift{from{transform:scale(1.01)}to{transform:scale(1.08) translate(1%,-1%)}}
+.cut{overflow:hidden;background:var(--deep)}
+.puppet{position:absolute;bottom:2%;width:auto;transform-origin:50% 100%;filter:drop-shadow(0 6px 5px #132d7566)}
 .scene span{position:absolute;right:12px;bottom:10px;background:var(--deep);color:#fff;border-radius:8px;padding:3px 10px;font-size:14px}
 .king{display:grid;grid-template-columns:112px 1fr;gap:4px 14px;align-items:center;padding:0 16px;margin-top:-44px;position:relative;color:#fff}
 .face{width:112px;height:112px;border-radius:50%;border:6px solid var(--lv,#fff);background:#a8d5f8 center/cover;transition:border-color .6s;grid-row:1/3}
@@ -79,28 +85,95 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
  .face{width:100%;height:auto;aspect-ratio:1;grid-row:auto;border-radius:50% 50% 14px 14px/42% 42% 14px 14px;border-width:9px}
  .king .who{padding:0}.king .who strong{font-size:21px}
  .gauge i{height:30px}
+ .scene,.panel{grid-column:1}
+ #game:has(.king[hidden]){grid-template-columns:minmax(0,820px);justify-content:center}
+ #game:has(.king[hidden]) header{grid-column:1}
  .hearts{display:grid;gap:4px;font-size:15px}
 }
+/* 첫 화면 단추와 별 */
+.pale{background:var(--stone);color:var(--deep);border-radius:12px;padding:13px 22px;font-weight:600;box-shadow:0 4px 0 var(--deep)}
+.warn{min-height:1.65em}
+.plain{border:2px solid var(--line);border-radius:12px;padding:10px 18px;font-weight:600;color:var(--soft);background:#fff}
+.btns.left{justify-content:flex-start;align-items:center}
+.say{font-family:Hahmlet,"Apple SD Gothic Neo",serif;font-weight:600;font-size:clamp(19px,4.6vw,23px);line-height:1.6;min-height:4.8em}
+.stars{display:flex;gap:6px}.stars svg{width:44px;height:44px}.stars.s svg{width:18px;height:18px}.stars.s{gap:1px;justify-content:center}
+.yardlist{gap:12px}.yardlist li{display:grid;grid-template-columns:1fr;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.lvs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lvs button{border:2px solid var(--line);border-radius:12px;background:#fff;padding:6px;font-weight:600;line-height:1.4}
+/* 미니게임 */
+.status{font-weight:600;min-height:3.3em}
+.play{display:grid;gap:14px}
+.harp{display:flex;gap:6px;height:250px;padding:0 10px;border:10px solid #8a5a2b;border-top-width:16px;border-radius:60px 14px 22px 22px;background:#f6ead2;touch-action:manipulation}
+.harp.busy{opacity:.85}
+.string{flex:1;position:relative;padding:0}
+.string::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:7px;margin-left:-3.5px;border-radius:4px;background:var(--c)}
+.string::after{content:"";position:absolute;inset:0;background:var(--c);opacity:0;border-radius:8px}
+.string.on::before{animation:pluck .5s}.string.on::after{animation:flash .5s}
+@keyframes pluck{20%{transform:translateX(6px)}40%{transform:translateX(-5px)}60%{transform:translateX(3px)}80%{transform:translateX(-2px)}}
+@keyframes flash{0%{opacity:.55}100%{opacity:0}}
+.choice b{display:block}.choice:disabled{cursor:default;color:var(--soft)}.choice[aria-pressed=true]:disabled{color:var(--ink)}
+.balance{height:230px;position:relative}
+.balance::before{content:"";position:absolute;left:50%;top:24px;bottom:0;width:12px;margin-left:-6px;background:#b8860b;border-radius:6px 6px 0 0}
+.balance::after{content:"";position:absolute;left:50%;bottom:0;width:120px;height:12px;margin-left:-60px;background:#b8860b;border-radius:8px 8px 0 0}
+.beam{position:absolute;left:8%;right:8%;top:22px;height:10px;background:#d9a520;border-radius:5px;transition:transform .6s}
+.pan{position:absolute;top:36px;width:46%;min-height:104px;border:3px solid #d9a520;border-radius:10px 10px 46px 46px;background:#fff6dc;display:flex;flex-wrap:wrap;gap:3px;place-content:center;padding:6px;transition:transform .6s;z-index:1}
+.pan:first-child{left:-4%}.pan:last-child{right:-4%}
+.balance[data-t=l] .beam{transform:rotate(5deg)}.balance[data-t=r] .beam{transform:rotate(-5deg)}
+.coins{display:flex;flex-wrap:wrap;gap:8px;min-height:50px}
+.coin{width:46px;height:46px;border-radius:50%;background:#f7cf2e;border:3px solid #b8860b;font-weight:600;padding:0}
+.pan .coin{width:44px;height:44px;min-height:44px}
+.coins.pick .coin{outline:3px solid var(--lapis);outline-offset:1px}.coin:disabled{color:inherit;cursor:default}
+.coin.fake{background:#c9ccd6;border-color:#6b7285;animation:up .7s}
+.log{font-size:15px;color:var(--soft);gap:2px}
+.jugs{display:flex;gap:10px;align-items:flex-end;justify-content:center;min-height:176px}
+.jug{flex:1;max-width:120px;display:grid;gap:6px;justify-items:center;padding:6px;border-radius:12px;border:2px solid transparent}
+.jug[aria-pressed=true]{border-color:var(--lapis);background:#eef3ff}
+.vessel{width:min(76px,100%);border:4px solid #a4532a;border-top-width:2px;border-radius:10px 10px 30px 30px;background:linear-gradient(#5aa9ee,#5aa9ee) bottom/100% var(--w,0%) no-repeat #fbeee0;transition:background-size .35s;display:grid;place-items:center;font-weight:600;font-size:22px}
+.well .vessel{height:70px;border:8px solid #8d93a5;border-radius:50%;background:#2f74c0;width:min(84px,100%)}
+.jug b{font-size:15px}
+.yard{position:relative;max-width:440px;width:100%;padding-right:34px}
+.board{position:relative;aspect-ratio:1;background:#cfe6bd;border:8px solid #6a8f4e;border-right-width:8px;border-radius:12px;touch-action:none}
+.board::after{content:"";position:absolute;right:-10px;top:33.33%;height:16.67%;width:12px;background:#5aa9ee}
+.sea{position:absolute;right:0;top:33%;height:18%;width:34px;background:#5aa9ee;color:#08204f;font-size:13px;font-weight:600;display:grid;place-items:center;border-radius:0 10px 10px 0}
+.log-piece{position:absolute;padding:0;min-height:0;transition:left .14s,top .14s;touch-action:none}
+.log-piece::before{content:"";position:absolute;inset:3px;border-radius:12px;background:#9a5b2c;border:3px solid #6b3a17;box-shadow:inset 0 5px 0 #b97a45}
+.log-piece.v::before{box-shadow:inset 5px 0 0 #b97a45}
+.log-piece.gold::before{background:#f2c230;border-color:#a87900;box-shadow:inset 0 5px 0 #ffe48a}
+.log-piece.drag{transition:none;z-index:2}.log-piece.out{transform:translateX(160%);opacity:0;transition:transform .8s,opacity .8s;z-index:3}
+.site{display:block;width:100%;max-width:460px;height:min(52vh,400px);position:relative;overflow:hidden;background:linear-gradient(#ffffff59,#ffffff59),url(img/b8.jpg) center/cover;border-radius:14px;padding:0;touch-action:manipulation}
+.stone{position:absolute;background:#f3e6c8;border:2px solid #a78d5c;border-radius:3px}
+.stone.base{background:#d8c69b}.stone.move{background:#fff3cf;border-color:var(--pome)}
+.stone.fall{transform:translateY(300px) rotate(20deg);opacity:0;transition:transform .8s ease-in,opacity .8s}
+.verse,.bank{display:flex;flex-wrap:wrap;gap:8px;align-content:start}
+.verse{min-height:118px;border:2px dashed var(--line);border-radius:12px;padding:10px}
+.word{background:#fff;border:2px solid var(--lapis);border-radius:10px;padding:6px 13px;font-family:Hahmlet,serif;font-weight:600;font-size:18px}
+.verse .word{background:#e3ebff}.word:disabled{color:inherit;cursor:default}
+@media(max-width:899px){.playing .scene,.playing .king{display:none}.playing .panel{margin-top:4px}}
+@media(min-width:900px){.playing .scene{display:none}.playing .panel{border-radius:16px;grid-row:2/4;align-self:start}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <main id="title">
  <h1>솔로몬 메이커</h1>
  <div class="arches"><div class="arch" role="img" aria-label="어수룩한 소년 솔로몬" style="background-image:url(img/s00.jpg)"></div><div class="arch" role="img" aria-label="지혜로운 왕 솔로몬" style="background-image:url(img/s23.jpg)"></div></div>
  <div class="gauge" id="tg" aria-hidden="true"></div>
- <p class="lead">어수룩한 소년을 지혜의 왕으로 키워 보세요. 열다섯 번의 선택이 솔로몬의 얼굴과 마지막 이야기를 바꿉니다.</p>
- <div class="btns"><button class="main" id="go">처음부터 시작</button><button class="main" id="cont" hidden>이어서 하기</button></div>
+ <p class="lead">어수룩한 소년을 지혜의 왕으로 키워 보세요. 일곱 날 동안 고른 답이 솔로몬의 얼굴과 마지막 이야기를 바꿉니다.</p>
+ <div class="btns"><button class="main" id="cont" hidden></button><button class="main" id="go">처음부터 시작</button><button class="pale" id="yard" hidden>놀이마당</button></div>
+ <p class="warn" id="warn" role="status"></p>
 </main>
 <main id="game" hidden>
- <header><strong>솔로몬 메이커</strong><span><span id="prog"></span> <button id="snd" aria-pressed="true">소리 켜짐</button></span></header>
- <div class="scene" id="scene"><span id="kind"></span></div>
+ <header><button id="home" aria-label="솔로몬 메이커 첫 화면으로">솔로몬 메이커</button><span><span id="prog"></span> <button id="snd" aria-pressed="true">소리 켜짐</button></span></header>
+ <div class="scene" id="scene"><div class="bg" id="bg"></div><canvas id="fx" aria-hidden="true"></canvas><span id="kind"></span></div>
  <section class="king" aria-label="솔로몬의 상태">
   <div class="face" id="face" role="img"></div>
   <div class="who"><strong id="age"></strong><span id="wis"></span></div>
   <div class="gauge" id="gg" role="meter" aria-label="지혜" aria-valuemin="0" aria-valuemax="100"></div>
   <div class="hearts" id="hearts"></div>
  </section>
- <section class="panel" id="panel" tabindex="-1" aria-live="polite"></section>
+ <section class="panel" id="panel" tabindex="-1"></section>
 </main>
+<script src="ui.js"></script>
 <script src="story.js"></script>
+<script src="theater.js"></script>
+<script src="minigames.js"></script>
 <script src="game.js"></script>
 </body></html>
