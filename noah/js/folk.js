@@ -45,10 +45,12 @@ function mats() {
   }; MAT.customProgramCacheKey = () => 'noah-folk';
   LINE = new T.MeshBasicMaterial({ color: INK, side: T.BackSide }); LINE.onBeforeCompile = s => { s.uniforms.uPx = PX; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPx;').replace('#include <begin_vertex>', 'float far_=-(modelViewMatrix*vec4(position,1.)).z,sc_=length(modelMatrix[0].xyz);vec3 transformed=position+normal*clamp(uPx*far_*1.5/sc_,.0016,.013);'); }; LINE.customProgramCacheKey = () => 'noah-folk-line';
 }
+// 그림에서 만든 사람: 먹선과 칼자국은 텍스처에 있고, 명암만 두 단으로 끊는다
+const pic = n => new T.TextureLoader().loadAsync(new URL(`../mdl/${n}`, import.meta.url).href).then(t => { t.anisotropy = 4; const m = new T.MeshLambertMaterial({ map: t }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float L=dot(outgoingLight,vec3(.333))/max(.001,dot(diffuseColor.rgb,vec3(.333))),e=fwidth(L)+.015; outgoingLight=diffuseColor.rgb*mix(vec3(.60,.56,.60),vec3(1.),smoothstep(.42-e,.42+e,L));\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'noah-pic'; return m; });
 function geometry(j) {
-  const g = new T.BufferGeometry(), p = new Int16Array(bytes(j.pos).buffer), pos = new Float32Array(p.length), nk = new Int8Array(bytes(j.nor).buffer), c = bytes(j.col), nor = new Float32Array(j.n * 3), col = new Float32Array(j.n * 3), k = new Float32Array(j.n * 4); for (let i = 0; i < p.length; i++) pos[i] = p[i] / 16000;
-  for (let i = 0; i < j.n; i++) { for (let a = 0; a < 3; a++) { nor[i * 3 + a] = nk[i * 4 + a] / 127; col[i * 3 + a] = c[i * 4 + a] / 255; } k[i * 4] = c[i * 4 + 3] / 255; k[i * 4 + 3] = nk[i * 4 + 3]; }
-  const set = (n, a, s, z) => g.setAttribute(n, new T.BufferAttribute(a, s, z)); set('position', pos, 3); set('normal', nor, 3); set('color', col, 3); set('aK', k, 4); set('aS', bytes(j.st), 2, true); set('skinIndex', bytes(j.ji), 4); set('skinWeight', bytes(j.jw), 4, true); g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(j.ix).buffer), 1)); return g;
+  const g = new T.BufferGeometry(), p = new Int16Array(bytes(j.pos).buffer), pos = new Float32Array(p.length), nk = new Int8Array(bytes(j.nor).buffer), c = j.col && bytes(j.col), nor = new Float32Array(j.n * 3), col = new Float32Array(j.n * 3), k = new Float32Array(j.n * 4); for (let i = 0; i < p.length; i++) pos[i] = p[i] / 16000;
+  for (let i = 0; i < j.n; i++) { for (let a = 0; a < 3; a++) { nor[i * 3 + a] = nk[i * 4 + a] / 127; if (c) col[i * 3 + a] = c[i * 4 + a] / 255; } k[i * 4] = c ? c[i * 4 + 3] / 255 : .5; k[i * 4 + 3] = nk[i * 4 + 3]; }
+  const set = (n, a, s, z) => g.setAttribute(n, new T.BufferAttribute(a, s, z)); set('position', pos, 3); set('normal', nor, 3); if (j.uv) set('uv', new Uint16Array(bytes(j.uv).buffer), 2, true); else { set('color', col, 3); set('aK', k, 4); set('aS', bytes(j.st), 2, true); } set('skinIndex', bytes(j.ji), 4); set('skinWeight', bytes(j.jw), 4, true); g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(j.ix).buffer), 1)); return g;
 }
 
 /* 손에 드는 것. 자루는 +y로 뻗고 쥔 자리가 원점이다 */
@@ -69,13 +71,13 @@ const SWAY = ['idle', 'walk'];
 export class Person {
   constructor(name, ready) {
     mats(); this.k = LOOK[name]; this.name = name; this.o = new T.Group(); this.seed = [...name].reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, 7) % 97; this.act = null; this.s = 1; this.big = 1; this.yaw = 0; this.w = 0; this.ph = 0; this.mirror = this.seed % 2;
-    Promise.all([get(name), clips()]).then(([j]) => { this.build(j); ready?.(); }).catch(() => { this.fail = true; }); // 못 받으면 사람 없이 그대로 진행한다
+    Promise.all([get(name).then(async j => [j, j.map ? await pic(j.map) : MAT]), clips()]).then(([[j, m]]) => { this.build(j, m); ready?.(); }).catch(() => { this.fail = true; }); // 못 받으면 사람 없이 그대로 진행한다
   }
-  build(j) {
+  build(j, mat) {
     const R = j.R.map(r => new Q().setFromRotationMatrix(m1.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, 0, 0, 0, 1))), P = j.J.map(a => new V3(...a)), B = this.B = NAMES.map(() => new T.Bone());
     for (let i = 0; i < N; i++) { const p = PAR[i]; if (p >= 0) { B[i].position.copy(P[i]).sub(P[p]).applyQuaternion(q1.copy(R[p]).invert()); B[p].add(B[i]); } else B[i].position.copy(P[i]); }
     const inv = P.map((p, i) => new T.Matrix4().compose(p, R[i], new V3(1, 1, 1)).invert()), sk = new T.Skeleton(B, inv), g = geometry(j); g.boundingSphere = new T.Sphere(new V3(0, .9, 0), 1.6);
-    const m = this.mesh = new T.SkinnedMesh(g, MAT), gl = new T.BufferGeometry(); for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) gl.setAttribute(n, g.attributes[n]); gl.setIndex(g.index); gl.setDrawRange(0, j.cut); gl.boundingSphere = g.boundingSphere; const ln = new T.SkinnedMesh(gl, LINE);
+    const m = this.mesh = new T.SkinnedMesh(g, mat), gl = new T.BufferGeometry(); for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) gl.setAttribute(n, g.attributes[n]); gl.setIndex(g.index); gl.setDrawRange(0, j.cut); gl.boundingSphere = g.boundingSphere; const ln = new T.SkinnedMesh(gl, LINE);
     m.castShadow = true; m.add(B[0]); m.bind(sk, new T.Matrix4()); ln.bind(sk, new T.Matrix4()); this.o.add(m, ln); this.H = j.H; this.hip = P[0].y; this.leg = -B[10].position.y - B[11].position.y; this.ank = P[11].y; this.cur = NAMES.map(() => new Q());
     if (this.k.prop) { const s = this.k.hand || 'R', [at, ax, pn] = j.grip[s], p = this.prop = prop(this.k.prop), y = new V3(...ax), z = new V3(...pn); z.addScaledVector(y, -z.dot(y)).normalize(); p.position.set(...at); p.userData.q = new Q().setFromRotationMatrix(m1.makeBasis(v1.crossVectors(y, z), y, z)); p.quaternion.copy(p.userData.q); B[ID['hand' + s]].add(p); }
     this.grow(this.s, this.big); this.pose(this.t || 0);
