@@ -1,160 +1,215 @@
 {
 const $ = id => document.getElementById(id);
 const COLORS = ["#ffffff","#f7a8a3","#e2433f","#fbeea0","#f7cf2e","#b9e58f","#58b84c","#14713a"]; // 낮음 → 높음
-const LOOKS = ["멍한 얼굴","어리둥절한 얼굴","생각하는 얼굴","현명한 얼굴"];
-const KEY = "solomon-maker-v1", ENDKEY = "solomon-maker-endings";
-const store = {
-  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
-};
-const SNDKEY = "solomon-maker-sound";
-let S = null, sound = store.get(SNDKEY) !== false, ac = null;
+const LOOKS = ["멍한 얼굴","어리둥절한 얼굴","생각하는 얼굴","현명한 얼굴"], ROWS = ["s0","s1","m","s2"];
+const KEY = "solomon-maker-v2", OLDKEY = "solomon-maker-v1", ENDKEY = "solomon-maker-endings", SNDKEY = "solomon-maker-sound", MINIKEY = "solomon-maker-mini";
+const EV = Object.fromEntries(STORY.map((e,n) => [e.id, Object.assign(e,{n})]));
 
+// 이야기 순서: 장면극 c, 선택 장면 e, 미니게임 m, 하루 마무리 z
+const FLOW = CHAPTERS.flatMap((c,ch) => [{k:"c"+ch,t:"cut",ch},
+  ...c.steps.map(s => Array.isArray(s) ? {k:`m:${s[0]}${s[1]}`,t:"mini",ch,game:s[0],lv:s[1]} : {k:"e:"+s,t:"event",ch,id:s}),
+  ...(ch < CHAPTERS.length-1 ? [{k:"z"+ch,t:"night",ch}] : [])]).concat([{k:"fin",t:"finale",ch:6},{k:"end",t:"end",ch:6}]);
+const at = k => FLOW.findIndex(s => s.k === k);
+const MAXW = 5 + STORY.reduce((a,e) => a + e.choices[0][1], 0) + 2*(CHAPTERS.length-1) + 3*FLOW.filter(s => s.t==="mini").length;
+
+let S = null, playing = false, quiet = false, cleanup = () => {}, run = 0;
 // 배경음악: 브라우저는 첫 터치 뒤에만 소리를 허용한다
 const bgm = new Audio("bgm.mp3");
 bgm.loop = true; bgm.preload = "none"; bgm.volume = .7;
-function music(){ if (sound && S && !document.hidden) bgm.play().catch(() => {}); else bgm.pause(); }
+function music(){ if (Sound.on && playing && !quiet && !document.hidden) bgm.play().catch(() => {}); else bgm.pause(); }
 document.addEventListener("visibilitychange", music);
 document.addEventListener("click", () => { if (bgm.paused) music(); });
-const fresh = () => ({ phase:"story", i:0, W:5, j:0, m:0, r:0, hints:3, hinted:false, vain:false, pick:null, delta:0, log:[], seed:Math.floor(Math.random()*1e6) });
-const level = () => Math.min(7, Math.floor(S.W / 12.5));
-const clamp = n => Math.max(0, Math.min(100, n));
 
-// 짧은 효과음
-function play(kind){
-  if (!sound) return;
-  try {
-    ac ||= new AudioContext();
-    const notes = { up:[523,659,784], down:[330,262], tap:[440], end:[523,659,784,1047] }[kind];
-    notes.forEach((f,n) => {
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + n*.11;
-      o.type = "triangle"; o.frequency.value = f;
-      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.14,t+.015); g.gain.exponentialRampToValueAtTime(.001,t+.4);
-      o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.42);
-    });
-  } catch {}
-}
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const button = (cls, text, fn) => { const b = el("button", cls, text); b.onclick = fn; return b; };
+const fresh = () => ({ at:"c0", phase:"story", W:5, j:0, m:0, r:0, hints:5, hinted:false, vain:false, pick:null, delta:0, done:{}, stars:{}, seed:Math.floor(Math.random()*1e6) });
+const clamp = n => Math.max(0, Math.min(100, n));
+const pct = () => clamp(Math.round(S.W / (MAXW*.92) * 100)); // 게이지는 몇 번 틀려도 끝까지 찰 수 있다
+const level = () => Math.min(7, Math.floor(pct() / 12.5));
 const drawGauge = box => { box.innerHTML = COLORS.map(c => `<i style="--c:${c}"><b></b></i>`).join(""); };
 function fill(box, w){ [...box.querySelectorAll("b")].forEach((b,n) => b.style.width = clamp((w - n*12.5) / 12.5 * 100) + "%"); }
+function starRow(n, small){
+  const d = el("div","stars"+(small?" s":"")); d.setAttribute("role","img"); d.setAttribute("aria-label",`별 ${n}개`);
+  d.innerHTML = [0,1,2].map(i => `<svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.6l-6.4 3.7 1.6-7.1L1.8 9.4 9 8.6z" fill="${i<n?"#f7cf2e":"#e3e6ef"}" stroke="${i<n?"#a87900":"#aab0c2"}" stroke-width="1.2" stroke-linejoin="round"/></svg>`).join("");
+  return d;
+}
 // 같은 판에서는 새로고침해도 선택지 순서가 그대로다
-function order(){
-  let x = S.seed + S.i*7919; const a = [0,1,2];
+function order(ev){
+  let x = S.seed + ev.n*7919; const a = [0,1,2];
   for (let n=2; n>0; n--){ x = (x*1103515245 + 12345) % 2147483648; const k = Math.floor(x/65536) % (n+1); [a[n],a[k]] = [a[k],a[n]]; }
   return a;
 }
 function save(){ store.set(KEY, S); window.claude?.hot?.snapshot?.(() => ({ S })); }
 
-function king(anim){
-  const ev = STORY[Math.min(S.i, STORY.length-1)], L = level(), look = L >> 1, row = [0,1,1,2][ev.age];
-  const f = $("face");
-  f.style.backgroundImage = `url(img/s${row}${look}.jpg)`; f.style.setProperty("--lv", COLORS[L]);
-  f.setAttribute("aria-label", LOOKS[look]);
-  f.classList.remove("up","down");
+let bgNow = -1, stopFx = () => {};
+function scene(bg, kind){
+  if (bg !== bgNow) { stopFx(); stopFx = () => {}; bgNow = bg; if (bg != null) { $("bg").style.backgroundImage = `url(img/b${bg}.jpg)`; stopFx = Fx($("fx"), BG_FX[bg]); } }
+  $("kind").textContent = kind || ""; $("kind").hidden = !kind;
+}
+function king(ch, anim){
+  const L = level(), look = L >> 1, age = CHAPTERS[ch].age, f = $("face");
+  f.style.backgroundImage = `url(img/${ROWS[age]}${look}.jpg)`; f.style.setProperty("--lv", COLORS[L]);
+  f.setAttribute("aria-label", LOOKS[look]); f.classList.remove("up","down");
   if (anim) { void f.offsetWidth; f.classList.add(anim); }
-  $("age").textContent = AGES[ev.age]; $("wis").textContent = `지혜 ${S.W}`;
-  $("gg").setAttribute("aria-valuenow", S.W); fill($("gg"), S.W);
+  $("age").textContent = AGES[age]; $("wis").textContent = `지혜 ${S.W}`;
+  $("gg").setAttribute("aria-valuenow", pct()); $("gg").setAttribute("aria-valuetext", `지혜 ${S.W}, ${LOOKS[look]}`); fill($("gg"), pct());
   $("hearts").textContent = `공의 ${S.j}, 사랑 ${S.m}, 경외 ${S.r}`;
 }
-function draw(anim){
-  const p = $("panel"); p.replaceChildren();
-  const ev = STORY[Math.min(S.i, STORY.length-1)];
-  $("title").hidden = true; $("game").hidden = false;
-  $("prog").textContent = S.phase === "end" ? "마지막 이야기" : `${Math.min(S.i+1,STORY.length)} / ${STORY.length}`;
-  $("scene").style.backgroundImage = `url(img/b${ev.bg}.jpg)`;
-  $("kind").textContent = S.phase === "story" || S.phase === "result" ? ev.kind : "";
-  $("kind").hidden = !$("kind").textContent;
-  king(anim);
-  ({ story, result, days, end })[S.phase](p, ev);
-  save();
+function screen(){ // 새 화면을 그리기 전에 앞 화면의 놀이와 장면을 멈춘다
+  run++; cleanup(); cleanup = () => {}; quiet = false; $("game").classList.remove("playing");
+  const p = $("panel"); p.replaceChildren(); $("title").hidden = true; $("game").hidden = false; return p;
 }
-function go(){ draw(); scrollTo(0,0); $("panel").focus({ preventScroll:true }); }
+const VIEW = { cut, event, mini, night, finale, end };
+function draw(anim){
+  const s = FLOW[at(S.at)], p = screen(), c = CHAPTERS[s.ch], list = FLOW.filter(x => x.ch === s.ch);
+  playing = true; music();
+  $("prog").textContent = s.t === "end" || s.t === "finale" ? "마지막 이야기" : `${c.day} ${list.indexOf(s)+1} / ${list.length}`;
+  king(s.ch, anim); VIEW[s.t](p, s, c); save();
+  const nx = FLOW[at(S.at)+1]; if (nx?.t === "event") new Image().src = `img/b${EV[nx.id].bg}.jpg`;
+}
+function top(){ scrollTo(0,0); $("panel").focus({ preventScroll:true }); }
+function go(){ draw(); top(); }
+function next(){
+  let i = at(S.at)+1; while (FLOW[i].t === "event" && FLOW[i].id in S.done) i++; // 예전 버전에서 이미 고른 이야기는 건너뛴다
+  S.at = FLOW[i].k; S.phase = "story"; S.hinted = false; S.pick = null;
+  Sound.play(FLOW[i].t === "end" ? "end" : "tap"); go();
+}
 
-function story(p, ev){
-  p.append(el("h2", "", ev.title), ...ev.text.map(t => el("p", "", t)));
-  if (S.hinted) p.append(el("p", "hint", ev.hint));
+function cut(p, s, c){ scene(c.cut[0].bg); preload(c.cut); cleanup = playCut($("scene"), p, { day:c.day, title:c.title }, c.cut, next); }
+function finale(p){ scene(0); preload(FINALE); cleanup = playCut($("scene"), p, null, FINALE, next); }
+function preload(shots){ shots.forEach(s => { new Image().src = `img/b${s.bg}.jpg`; s.who?.forEach(w => new Image().src = `img/p-${w.p}.webp`); }); }
+
+function event(p, s){
+  const ev = EV[s.id]; scene(ev.bg, ev.kind);
+  if (S.phase === "result") return result(p, ev);
+  p.append(el("h2","",ev.title), ...ev.text.map(t => el("p","",t)));
+  if (S.hinted) p.append(el("p","hint",ev.hint));
   else {
-    const b = button("listen", S.hints ? `귀 기울이기 (${S.hints}번 남음)` : "귀 기울이기를 다 썼습니다", () => { S.hints--; S.hinted = true; play("tap"); draw(); });
+    const b = button("listen", S.hints ? `귀 기울이기 (${S.hints}번 남음)` : "귀 기울이기를 다 썼습니다", () => { S.hints--; S.hinted = true; Sound.play("tap"); draw(); });
     b.disabled = !S.hints; p.append(b);
   }
-  const box = el("div", "choices");
-  order().forEach(n => box.append(button("choice", ev.choices[n][0], () => choose(n))));
+  const box = el("div","choices");
+  order(ev).forEach(n => box.append(button("choice", ev.choices[n][0], () => choose(ev,n))));
   p.append(box);
 }
-function choose(n){
-  const ev = STORY[S.i], c = ev.choices[n], before = S.W, lv = level();
-  S.W = clamp(S.W + c[1]); S.delta = S.W - before;
+function choose(ev, n){
+  const c = ev.choices[n], before = S.W, lv = level();
+  S.W = Math.max(0, S.W + c[1]); S.delta = S.W - before;
   for (const k in c[2]) S[k] += c[2][k];
   if (c[4] === "vain") S.vain = true;
-  S.pick = n; S.log.push(n); S.phase = "result"; S.turned = (level()>>1) !== (lv>>1) ? level()>lv ? 1 : -1 : 0;
+  S.pick = n; S.done[ev.id] = n; S.phase = "result"; S.turned = Math.sign((level()>>1) - (lv>>1));
   const a = c[1] > 2 ? "up" : c[1] < 0 ? "down" : "";
-  play(a || "tap"); draw(a); scrollTo(0,0); $("panel").focus({ preventScroll:true });
+  Sound.play(a || "tap"); draw(a); top();
 }
 function result(p, ev){
   const c = ev.choices[S.pick], d = S.delta;
-  p.append(el("h2", "", ev.title), el("p", "ref", `솔로몬의 선택: ${c[0]}`), el("p", "", c[3]));
-  p.append(el("p", "delta " + (d>0 ? "good" : d<0 ? "bad" : ""), d>0 ? `지혜가 ${d} 올랐습니다` : d<0 ? `지혜가 ${-d} 내려갔습니다` : S.W===100 && c[1]>0 ? "지혜가 이미 가득합니다" : "지혜는 그대로입니다"));
-  if (S.turned) p.append(el("p", "hint", S.turned>0 ? "솔로몬의 얼굴이 전보다 또렷해졌습니다." : "솔로몬의 얼굴이 다시 흐려졌습니다."));
-  if (ev.lesson) p.append(el("p", "lesson", ev.lesson), el("p", "ref", ev.ref));
-  p.append(button("main", S.i === STORY.length-1 ? "마지막 이야기 보기" : "다음으로", next));
+  p.append(el("h2","",ev.title), el("p","ref",`솔로몬의 선택: ${c[0]}`), el("p","",c[3]));
+  p.append(el("p","delta "+(d>0?"good":d<0?"bad":""), d>0 ? `지혜가 ${d} 올랐습니다` : d<0 ? `지혜가 ${-d} 내려갔습니다` : "지혜는 그대로입니다"));
+  if (S.turned) p.append(el("p","hint", S.turned>0 ? "솔로몬의 얼굴이 전보다 또렷해졌습니다." : "솔로몬의 얼굴이 다시 흐려졌습니다."));
+  if (ev.lesson) p.append(el("p","lesson",ev.lesson), el("p","ref",ev.ref));
+  p.append(button("main", "다음으로", next));
 }
-function next(){
-  play("tap"); S.hinted = false; S.pick = null;
-  const age = STORY[S.i].age;
-  if (S.i === STORY.length-1) { S.phase = "end"; go(); play("end"); return; }
-  S.i++; S.phase = STORY[S.i].age !== age ? "days" : "story"; go();
+
+/* 미니게임: 이야기 안에서도, 놀이마당에서도 같은 화면을 쓴다 */
+const best = () => store.get(MINIKEY) || {};
+function mini(p, s){
+  const b = best(); if (!(s.game in b)) { b[s.game] = 1; store.set(MINIKEY, b); } // 만난 놀이는 놀이마당에 열린다
+  intro(p, s.game, s.lv, n => {
+    const had = S.stars[s.k] || 0; if (n > had) { S.stars[s.k] = n; S.W += n-had; save(); king(s.ch, "up"); }
+  }, next, "이야기로 돌아가기", "이번 놀이는 건너뛰기");
 }
-function days(p, ev){
-  const on = new Set();
-  p.append(el("h2", "", "몇 해가 흘렀습니다"), el("p", "", `${AGES[ev.age]}이 되기까지, 그 시간을 무엇으로 채웠을까요? 두 가지를 골라 주세요.`));
-  const box = el("div", "choices"), ok = button("main", "이렇게 보내기", () => {
-    on.forEach(n => { const d = DAYS[n]; if (d.s) { S[d.s]++; S.W = clamp(S.W+1); } else S.hints += 2; });
-    S.phase = "story"; play("up"); go();
+function intro(p, game, lv, score, leave, leaveText, skipText){
+  const G = MINI[game]; scene(G.bg, "미니게임");
+  p.append(el("h2","",G.name), el("p","ref",`${G.tip}, ${["쉬움","보통","어려움"][lv-1]}`), el("p","",G.rule));
+  const row = el("div","btns left"); row.append(button("main","시작",() => play()), button("plain",skipText,leave)); p.append(row);
+  function play(){
+    const p = screen(), id = run; $("game").classList.add("playing"); quiet = game === "harp"; music(); Sound.play("tap");
+    const box = el("div","play"); p.append(el("h2","",G.name), box);
+    const stop = G.start(box, lv, (n,line) => { if (id !== run) return; over(n,line); });
+    cleanup = stop || (() => {});
+    const out = el("div","btns left"); out.append(button("plain","그만두기",() => { const q = screen(); music(); intro(q, game, lv, score, leave, leaveText, skipText); top(); })); p.append(out);
+    top(); box.querySelector(".site")?.focus({ preventScroll:true });
+  }
+  function over(n, line){
+    const p = screen(); music(); scene(G.bg, "미니게임");
+    const b = best(), k = game+lv; if (n > (b[k]||0)) { b[k] = n; store.set(MINIKEY, b); }
+    score(n); Sound.play(n>1 ? "up" : "tap");
+    p.append(el("h2","", ["괜찮습니다","해냈습니다","잘했습니다","훌륭합니다"][n]), starRow(n), el("p","",line));
+    if (n < 3) p.append(el("p","ref","다시 해서 별을 더 모으면 가장 좋은 기록만 남습니다."));
+    const row = el("div","btns left"); row.append(button("main",leaveText,leave), button("plain","한 번 더",play)); p.append(row); top();
+  }
+}
+function yard(){
+  const p = screen(), b = best(); playing = true; music(); $("game").classList.add("playing"); document.querySelector(".king").hidden = true; $("prog").textContent = "";
+  p.append(el("h2","","놀이마당"), el("p","","이야기에서 만난 놀이를 마음껏 다시 할 수 있습니다. 여기서 모은 별은 이야기에 영향을 주지 않습니다."));
+  const ul = el("ul","yardlist");
+  for (const g in MINI) {
+    const li = el("li"); li.append(el("strong","", g in b ? MINI[g].name : "아직 만나지 못한 놀이"));
+    if (g in b) { const row = el("div","lvs"); [1,2,3].forEach(lv => { const x = button("",["쉬움","보통","어려움"][lv-1],() => { const q = screen(); intro(q,g,lv,() => {},yard,"놀이마당으로","돌아가기"); top(); }); x.append(starRow(b[g+lv]||0,true)); row.append(x); }); li.append(row); }
+    ul.append(li);
+  }
+  p.append(ul, button("main","첫 화면으로",home)); top();
+}
+
+const ko = n => ["한","두","세","네","다섯","여섯"][n-1];
+function night(p, s, c){
+  const on = new Set(), minis = c.steps.filter(Array.isArray), got = minis.reduce((a,[g,l]) => a + (S.stars[`m:${g}${l}`]||0), 0), nx = CHAPTERS[s.ch+1];
+  scene(13);
+  p.append(el("p","ref",`${c.day}이 저물었습니다`), el("h2","","내일을 준비하는 밤"),
+    el("p","",`오늘 모은 별은 ${minis.length*3}개 가운데 ${got}개입니다. 잠들기 전에 무엇을 할까요? 두 가지를 골라 주세요.`));
+  const box = el("div","choices"), ok = button("main", `${nx.day}로 가기`, () => {
+    on.forEach(n => { const d = DAYS[n]; if (d.s) { S[d.s]++; S.W++; } else S.hints += 2; }); S.hints++; next();
   });
   ok.disabled = true;
   DAYS.forEach((d,n) => {
-    const b = button("choice", d.n, () => {
-      on.has(n) ? on.delete(n) : on.size < 2 && on.add(n);
-      b.setAttribute("aria-pressed", on.has(n)); ok.disabled = on.size !== 2; play("tap");
-    });
+    const b = button("choice", d.n, () => { on.has(n) ? on.delete(n) : on.size < 2 && on.add(n); b.setAttribute("aria-pressed", on.has(n)); ok.disabled = on.size !== 2; Sound.play("tap"); });
     b.setAttribute("aria-pressed", false);
-    b.append(el("small", "", `${d.d} ${d.s ? `지혜와 ${d.t}이 1씩 오릅니다.`.replace("경외이","경외가").replace("공의이","공의가") : "귀 기울이기가 2번 늘어납니다."}`));
-    box.append(b);
+    b.append(el("small","",`${d.d} ${d.s ? `지혜와 ${josa(d.t,"이","가")} 1씩 오릅니다.` : "귀 기울이기가 2번 늘어납니다."}`)); box.append(b);
   });
-  p.append(box, ok);
+  p.append(box, ok, el("p","ref",`여기서 쉬고 내일 이어 해도 됩니다. 진행은 이 기기에 저장됩니다. 다음 이야기는 ‘${nx.title}’입니다.`));
 }
 function ending(){
-  const top = ["r","m","j"].reduce((a,b) => S[b] > S[a] ? b : a);
-  if (S.W < 30) return "fool";
-  if (S.vain && S.W >= 50) return "vain";
-  if (S.W >= 88) return "wise";
-  return S.W >= 55 ? top : "rich";
+  const w = pct(), best = ["r","m","j"].reduce((a,b) => S[b] > S[a] ? b : a);
+  if (w < 30) return "fool";
+  if (S.vain && w >= 50) return "vain";
+  if (w >= 88) return "wise";
+  return w >= 55 ? best : "rich";
 }
 function end(p){
-  const k = ending(), e = ENDINGS[k], got = new Set(store.get(ENDKEY) || []);
-  got.add(k); store.set(ENDKEY, [...got]);
-  p.append(el("h2", "", e.t), el("p", "", e.p), el("p", "delta", `마지막 지혜 ${S.W}, ${LOOKS[level()>>1]}`));
-  const ends = el("ul", "ends");
+  const k = ending(), e = ENDINGS[k], got = new Set(store.get(ENDKEY) || []), total = Object.values(S.stars).reduce((a,b) => a+b, 0), max = 3*FLOW.filter(s => s.t==="mini").length;
+  got.add(k); store.set(ENDKEY, [...got]); scene(11);
+  p.append(el("h2","",e.t), el("p","",e.p), el("p","delta",`마지막 지혜 ${S.W}, ${LOOKS[level()>>1]}`), el("p","",`미니게임 별은 ${max}개 가운데 ${total}개를 모았습니다.`));
+  const ends = el("ul","ends");
   Object.entries(ENDINGS).forEach(([n,x]) => ends.append(el("li", got.has(n) ? "got" : "", got.has(n) ? x.t : "아직 못 본 엔딩")));
-  p.append(ends, button("main", "다시 키우기", () => { S = fresh(); play("tap"); go(); }));
-  const book = el("ul", "book");
-  STORY.forEach((ev,i) => { if (!ev.lesson) return; const li = el("li"); li.append(el("b", "", `${ev.title}: ${ev.choices[S.log[i]][0]}`), ev.lesson); book.append(li); });
-  p.append(el("h2", "", "솔로몬의 지혜서"), book,
-    el("p", "ref", "성경 이야기는 열왕기상을 바탕으로 풀어 썼습니다. 성경 본문은 직접 읽어 보세요. 민담과 상상 이야기는 화면에 따로 표시했습니다."));
+  p.append(ends, button("main","다시 키우기",() => { S = fresh(); Sound.play("tap"); go(); }));
+  const book = el("ul","book");
+  CHAPTERS.forEach(c => c.steps.forEach(id => { const ev = EV[id]; if (!ev?.lesson || !(id in S.done)) return; const li = el("li"); li.append(el("b","",`${ev.title}: ${ev.choices[S.done[id]][0]}`), ev.lesson); book.append(li); }));
+  p.append(el("h2","","솔로몬의 지혜서"), book,
+    el("p","ref","성경 이야기는 열왕기상을 바탕으로 풀어 썼습니다. ‘잠언 맞추기’의 본문은 개역한글판입니다. 민담과 상상 이야기는 화면에 따로 표시했습니다."));
 }
+
+function home(){
+  screen(); playing = false; music(); stopFx(); stopFx = () => {}; bgNow = -1; document.querySelector(".king").hidden = false;
+  $("game").hidden = true; $("title").hidden = false; $("warn").textContent = "";
+  const old = S || stored(), on = old && old.at !== "end";
+  $("cont").hidden = !on; if (on) { const c = CHAPTERS[FLOW[at(old.at)].ch]; $("cont").textContent = `이어서 하기: ${c.day}`; $("cont").onclick = () => { S = old; Sound.play("tap"); go(); }; }
+  $("go").className = on ? "pale" : "main"; $("go").textContent = "처음부터 시작"; let sure = !on;
+  $("go").onclick = () => { if (!sure) { sure = true; $("go").textContent = "지우고 새로 시작"; $("warn").textContent = `지금까지의 이야기가 지워집니다. 그래도 새로 시작할까요?`; return; } S = fresh(); Sound.play("tap"); go(); };
+  $("yard").hidden = !Object.keys(best()).length; scrollTo(0,0);
+}
+const valid = s => s && at(s.at) >= 0 && s.done && s.stars && (s.phase !== "result" || (FLOW[at(s.at)].t === "event" && s.pick != null));
+// 첫 버전의 진행을 옮긴다: 이미 고른 이야기와 마음은 그대로 두고, 새로 생긴 이야기부터 시작한다
+function migrate(){
+  const o = store.get(OLDKEY); if (!o || !Array.isArray(o.log) || !o.log.length || o.phase === "end") return null;
+  const s = fresh(); o.log.forEach((n,i) => { const e = EV[V1_ORDER[i]]; if (e?.choices[n]) { s.done[e.id] = n; s.W = Math.max(0, s.W + e.choices[n][1]); } });
+  for (const k of ["j","m","r"]) s[k] = o[k] || 0; s.hints += o.hints || 0; s.vain = !!o.vain; return s;
+}
+const stored = () => { const s = store.get(KEY); return valid(s) ? s : migrate(); };
 
 drawGauge($("tg")); drawGauge($("gg"));
 requestAnimationFrame(() => requestAnimationFrame(() => fill($("tg"), 100)));
-function showSound(){ $("snd").textContent = sound ? "소리 켜짐" : "소리 꺼짐"; $("snd").setAttribute("aria-pressed", sound); }
-$("snd").onclick = () => { sound = !sound; store.set(SNDKEY, sound); showSound(); music(); play("tap"); };
+function showSound(){ $("snd").textContent = Sound.on ? "소리 켜짐" : "소리 꺼짐"; $("snd").setAttribute("aria-pressed", Sound.on); }
+$("snd").onclick = () => { Sound.on = !Sound.on; store.set(SNDKEY, Sound.on); showSound(); music(); Sound.play("tap"); };
 showSound();
-$("go").onclick = () => { S = fresh(); play("tap"); go(); };
-const valid = s => s && STORY[s.i] && ["story","result","days","end"].includes(s.phase) && Array.isArray(s.log);
-function start(data){
-  const old = store.get(KEY);
-  if (valid(data?.S)) { S = data.S; go(); return; }
-  if (valid(old) && old.phase !== "end") { $("cont").hidden = false; $("cont").onclick = () => { S = old; play("tap"); go(); }; }
-}
+$("yard").onclick = () => { Sound.play("tap"); yard(); }; $("home").onclick = home;
+function start(data){ if (valid(data?.S)) { S = data.S; go(); } else home(); }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
