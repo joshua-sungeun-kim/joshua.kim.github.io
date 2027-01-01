@@ -1,0 +1,1 @@
+{ "private": true, "type": "module", "scripts": { "test": "node tools/test.mjs", "boards": "node tools/gen1.mjs" } }
