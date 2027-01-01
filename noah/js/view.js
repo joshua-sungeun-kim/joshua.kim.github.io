@@ -1,10 +1,11 @@
 // 공사장 화면. 나무와 땅을 목판화처럼 그린다. 1칸 = 1단위, 방주는 x 0~120, z 0~20에 놓인다
 import * as T from '../../david/vendor/three.min.js';
-import { W } from './core.js';
-const INK = '#1f1813', PAPER = '#eadfc6';
+import { W, BEAM } from './core.js';
+import { INK, NOISE, TONE } from './ink.js';
+import { Person } from './folk.js';
 const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const SIDE = [[[0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 1, 0]]]; // 면마다 u, v 방향
-const PINE = ['#e2b55c', '#d9a748', '#e8c273', '#cf9a41', '#dfae60'], HARD = ['#6d4630', '#5d3a28', '#7a5138'];
+const PINE = ['#e2b55c', '#d9a748', '#e8c273', '#cf9a41', '#dfae60'], HARD = ['#6d4630', '#5d3a28', '#7a5138'], RED = ['#b85c3e', '#ad5337', '#c26846'], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // 칸 목록을 면으로 만든다. 조각의 바깥 모서리에는 셰이더가 먹선을 긋는다. list: [{ c: 칸들, at: [x, y, z], seed, skip }]
 function blocks(list) {
@@ -16,7 +17,7 @@ function blocks(list) {
       if (on(x + n[0], y + n[1], z + n[2])) return;
       const [u, v] = SIDE[k], flat = (a, b) => { const p = [0, 1, 2].map(i => [x, y, z][i] + u[i] * a + v[i] * b); return on(...p) && !on(p[0] + n[0], p[1] + n[1], p[2] + n[2]) ? 0 : 1; };
       const e = [flat(-1, 0), flat(1, 0), flat(0, -1), flat(0, 1)], q = [flat(-1, -1), flat(1, -1), flat(1, 1), flat(-1, 1)], i0 = pos.length / 3;
-      tint.set(color || (t === 2 ? HARD[seed % 3] : PINE[seed % 5]));
+      tint.set(color || (t === BEAM ? RED[seed % 3] : t === 2 ? HARD[seed % 3] : PINE[seed % 5]));
       for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
         for (let i = 0; i < 3; i++) { pos.push([x, y, z][i] + at[i] + (n[i] > 0 ? 1 : 0) + u[i] * a + v[i] * b); nor.push(n[i]); }
         col.push(tint.r, tint.g, tint.b); uv.push(a, b); ed.push(...e); co.push(...q); gr.push(long, seed * 7.31 % 50);
@@ -28,14 +29,6 @@ function blocks(list) {
   const g = new T.BufferGeometry(), set = (n, a, s) => g.setAttribute(n, new T.Float32BufferAttribute(a, s));
   set('position', pos, 3); set('normal', nor, 3); set('color', col, 3); set('uv', uv, 2); set('aE', ed, 4); set('aC', co, 4); set('aG', gr, 2); g.setIndex(ix); return g;
 }
-const NOISE = `float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*97.);}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
-// 조명을 세 단계로 끊고 그늘에는 칼자국 같은 줄을 넣는다
-const TONE = `float L=dot(outgoingLight,vec3(.333))/max(.001,dot(diffuseColor.rgb,vec3(.333)));
-float ha=vW.x*.9+vW.z*.9+vW.y*1.3+vn(vW.xz*1.7+vW.y)*.25, aa=fwidth(ha)*3.;
-float l1=smoothstep(.62-aa,.62+aa,abs(fract(ha*3.)-.5)*2.), fade=clamp(1.4-aa*1.6,0.,1.);
-vec3 inkc=vec3(.122,.094,.075); float tone=L>.74?1.:L>.42?.8:.56; vec3 oc=diffuseColor.rgb*tone;
-oc=mix(oc,inkc,(L>.74?0.:L>.42?.16:.42)*l1*fade);`;
 function wood({ ghost = false } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, transparent: ghost, depthWrite: !ghost, opacity: 1 });
   m.onBeforeCompile = s => {
@@ -63,12 +56,14 @@ outgoingLight=oc;
 }
 function paint(o, css, mix) { const u = o.material.userData.u; if (u) { u.uTint.value.set(css); u.uMix.value = mix; } else o.userData.want = [css, mix]; }
 
-// 설계도: 바닥 자리는 땅에 깐 푸른 종이, 위층 자리는 비치는 상자
+// 설계도: 바닥 자리는 땅에 깐 푸른 종이, 위층 자리는 비치는 상자. 들보 자리는 벽이 다 설 때까지 테두리만 그려 아래를 가리지 않는다
 function plan(bay, lit) {
   const pos = [], uv = [], k = [], e = [], ix = [], n = (x, y, z) => x >= 0 && x < W && z >= 0 && z < bay.d && y >= 0 && y < bay.h && bay.need[bay.i(x, y, z)];
   const quad = (p, kind, ed) => { const i = pos.length / 3; p.forEach(v => pos.push(...v)); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let j = 0; j < 4; j++) { k.push(...kind); e.push(...ed); } ix.push(i, i + 2, i + 1, i, i + 3, i + 2); };
+  const wall = bay.need.some((v, i) => v && v !== BEAM && bay.fill[i] === -1);
   for (let y = 0; y < bay.h; y++) for (let z = 0; z < bay.d; z++) for (let x = 0; x < W; x++) {
     const t = n(x, y, z); if (!t || bay.fill[bay.i(x, y, z)] !== -1) continue;
+    if (t === BEAM && wall) { quad([[x, y + 1, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], [1, 9, lit && lit.has(x + ',' + y + ',' + z) ? 1 : 0], [n(x - 1, y, z) ? 0 : 1, n(x + 1, y, z) ? 0 : 1, n(x, y, z - 1) ? 0 : 1, n(x, y, z + 1) ? 0 : 1]); continue; }
     const kind = [y ? 1 : 0, t, lit && lit.has(x + ',' + y + ',' + z) ? 1 : 0], g = .0, top = y ? y + 1 : .03, E = [n(x - 1, y, z) ? 0 : 1, n(x + 1, y, z) ? 0 : 1, n(x, y, z - 1) ? 0 : 1, n(x, y, z + 1) ? 0 : 1];
     quad([[x, top, z], [x + 1, top, z], [x + 1, top, z + 1], [x, top, z + 1]], kind, E);
     if (y) { const s = [kind[0] + 1, kind[1], kind[2]];
@@ -84,13 +79,14 @@ const planMat = () => new T.ShaderMaterial({
   fragmentShader: `uniform float t;varying vec3 vK,vP;varying vec4 vE;varying vec2 vF;${NOISE}
 void main(){vec2 f=vF;float px=max(fwidth(f.x),fwidth(f.y)),d=9.,g=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
 if(vE.x>.5)d=min(d,f.x);if(vE.y>.5)d=min(d,1.-f.x);if(vE.z>.5)d=min(d,f.y);if(vE.w>.5)d=min(d,1.-f.y);
-float hard=step(1.5,vK.y),up=step(.5,vK.x);vec3 blue=mix(vec3(.21,.33,.46),vec3(.36,.2,.13),hard);blue*=.94+.12*vn(vP.xz*6.+vP.y);
+float red=step(3.,vK.y),rim=step(7.,vK.y),hard=step(1.5,vK.y)*(1.-red),up=step(.5,vK.x);vec3 blue=mix(mix(vec3(.21,.33,.46),vec3(.36,.2,.13),hard),vec3(.70,.32,.21),red);blue*=.94+.12*vn(vP.xz*6.+vP.y);
 float a=up>.5?(vK.x>1.5?.2:.5):1.;vec3 c=blue;
 float thin=1.-smoothstep(.012,.012+px*1.4,g),thick=1.-smoothstep(.045,.045+px*1.4,d);
 if(hard>.5){float x=min(abs(f.x-f.y),abs(f.x+f.y-1.));float m=(1.-smoothstep(.02,.02+px*1.5,x))*step(.22,g);c=mix(c,vec3(.92,.8,.62),m*.55);}
 c=mix(c,vec3(.9,.9,.84),thin*(vK.x>1.5?0.:.42));a=max(a,thin*(vK.x>1.5?0.:.4));
 c=mix(c,vec3(.96,.94,.86),thick);a=max(a,thick*.95);
 if(vK.z>.5){float p=.8+.16*sin(t*4.);c=mix(c,vec3(.98,.78,.3),p);a=max(a,p);}
+if(rim>.5&&vK.z<.5){c=vec3(.70,.32,.21);a=thick*.9;}
 gl_FragColor=vec4(c,a);}`,
 });
 
@@ -126,33 +122,32 @@ export class View {
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(L, 3)); this.hull = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#35506e', transparent: true, opacity: .75 })); this.hull.visible = false; this.s.add(this.hull);
     this.folk = {};
   }
-  people(names, x, z) { // 공사장에 서 있는 사람들
-    for (const n in this.folk) this.folk[n].visible = false;
-    names.forEach((n, i) => {
-      let p = this.folk[n]; const px = x + i * 1.5, put = q => { q.position.set(px, 0, z); q.visible = true; this.dirty = 1; };
-      if (p) return put(p); p = this.folk[n] = new T.Group(); this.s.add(p); put(p);
-      this.loader.load(`img/p-${n}.webp`, t => { t.anisotropy = 4; const h = n === 'methu' ? 1.95 : 1.9, g = new T.PlaneGeometry(h * t.image.width / t.image.height, h); g.translate(0, h / 2, 0); const m = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, alphaTest: .5, side: T.DoubleSide })); m.castShadow = true; p.add(m); this.dirty = 1; });
-    });
+  people(list) { // 공사장에 서 있는 사람들. list: [{ n: 이름, x, y, z, yaw, size: 키, big: 배율, up: 고개를 드는 각도 }]
+    for (const n in this.folk) this.folk[n].o.visible = false;
+    for (const { n, x, y, z, yaw, size, big, up } of list) { const p = this.folk[n] ||= new Person(n); if (!p.o.parent) this.s.add(p.o); p.grow(size || p.k.size || 1, big); p.up = up || 0; p.o.visible = true; p.o.position.set(x, y, z); p.y = y; p.yaw = p.o.rotation.y = yaw; p.pose(this.time); } this.dirty = 1;
   }
-  nod() { for (const n in this.folk) if (this.folk[n].visible) this.tween(.35, k => { this.folk[n].position.y = Math.sin(k * Math.PI) * .16; }); }
+  get here() { return Object.values(this.folk).filter(p => p.o.visible); }
+  act(n) { if (!calm) this.here.forEach((p, i) => p.do(typeof n === 'function' ? n(i) : n, this.time + i * .12)); }
+  look(x, z) { for (const p of this.here) p.yaw = Math.max(-1.15, Math.min(.5, Math.atan2(x - p.o.position.x, z - p.o.position.z))); } // 놓인 나무 쪽으로 돌아선다. 얼굴은 늘 보이게 한다
   tween(dur, f, end) { this.anim.push({ t: 0, dur, f, end }); }
-  past(list) { // 지난 해에 쌓은 구간. list: [{ x, parts: blocks()에 넣을 목록 }]
-    this.old.children.slice().forEach(m => { m.geometry.dispose(); this.old.remove(m); }); this.oldMat ||= wood();
-    for (const { x, parts } of list) { const m = new T.Mesh(blocks(parts), this.oldMat); m.position.x = x; m.castShadow = m.receiveShadow = true; this.old.add(m); } this.dirty = 1;
+  past(list) { // 지난 해에 쌓은 구간. list: [{ key, x, parts: blocks()에 넣을 목록을 돌려주는 함수 }]. 달라진 구간만 다시 만든다
+    this.oldMat ||= wood(); const was = this.olds || new Map(), now = this.olds = new Map();
+    for (const { key, x, parts } of list) { let m = was.get(key); if (m) was.delete(key); else { const l = parts(); if (!l.length) continue; m = new T.Mesh(blocks(l), this.oldMat); m.position.x = x; m.castShadow = m.receiveShadow = true; this.old.add(m); } now.set(key, m); }
+    for (const m of was.values()) { this.old.remove(m); m.geometry.dispose(); } this.dirty = 1;
   }
-  bay(bay, x, z) { // 새 칸을 연다
-    for (const m of this.meshes.values()) { this.now.remove(m); m.geometry.dispose(); m.material.dispose(); } this.meshes.clear(); this.hold(null); this.b = bay; this.now.position.set(x, 0, z); this.sketch(null);
+  bay(bay, x, z, y = 0) { // 새 칸을 연다
+    for (const m of this.meshes.values()) { this.now.remove(m); m.geometry.dispose(); m.material.dispose(); } this.meshes.clear(); this.hold(null); this.b = bay; this.now.position.set(x, y, z); this.sketch(null);
   }
   sketch(lit) { this.lit = lit; this.plan.geometry.dispose(); this.plan.geometry = plan(this.b, lit); this.plan.visible = !this.b.done; this.dirty = 1; }
   add(id, p, drop = true) { // 조각을 놓는다
     const m = new T.Mesh(blocks([{ c: p.c, seed: id }]), wood()); m.castShadow = m.receiveShadow = true; m.position.set(p.x, p.y, p.z); m.userData.id = id; this.now.add(m); this.meshes.set(id, m);
-    if (drop) { this.tween(.16, k => { m.position.y = p.y + .8 * (1 - k * k); }, () => { m.position.y = p.y; this.dust(p); this.nod(); }); } this.sketch(null);
+    if (drop) { this.tween(.16, k => { m.position.y = p.y + .8 * (1 - k * k); }, () => { m.position.y = p.y; this.dust(p); }); this.look(this.now.position.x + p.x + 1, this.now.position.z + p.z + 1); this.act(i => i % 2 === id % 2 ? 'hammer' : 'nod'); } this.sketch(null);
   }
   remove(id) { const m = this.meshes.get(id); if (m) { this.now.remove(m); m.geometry.dispose(); m.material.dispose(); this.meshes.delete(id); } this.sketch(null); }
-  flash(id, css = '#a4432f') { const m = this.meshes.get(id); if (m) this.tween(1.5, k => paint(m, css, Math.max(0, Math.sin(k * Math.PI * 3)) * .65), () => paint(m, css, 0)); }
+  flash(id) { const m = this.meshes.get(id), css = this.b.put.get(id)?.c[0][3] === BEAM ? '#f6eedb' : '#a4432f'; if (m) this.tween(1.5, k => paint(m, css, Math.max(0, Math.sin(k * Math.PI * 3)) * .65), () => paint(m, css, 0)); }
   hold(h) { // 손에 든 조각. h: { key, c, x, y, z, ok }
     if (this.held && (!h || this.held.userData.key !== h.key)) { this.now.remove(this.held); this.held.geometry.dispose(); this.held.material.dispose(); this.held = null; }
-    if (h) { if (!this.held) { this.held = new T.Mesh(blocks([{ c: h.c, seed: h.id }]), wood()); this.held.userData.key = h.key; this.held.castShadow = true; this.now.add(this.held); } this.held.position.set(h.x, h.y + (h.ok ? .28 : .1), h.z); this.held.userData.ok = h.ok; } this.dirty = 1;
+    if (h) { if (!this.held) { this.held = new T.Mesh(blocks([{ c: h.c, seed: h.id }]), wood()); this.held.userData.key = h.key; this.held.castShadow = true; this.now.add(this.held); } this.held.position.set(h.x, h.y + (h.ok ? .28 : .1), h.z); this.held.userData.ok = h.ok; this.held.userData.bad = h.c[0][3] === BEAM ? '#4d4843' : '#b0392a'; } this.dirty = 1;
   }
   dust(p) {
     const n = 14, g = new T.BufferGeometry(), a = new Float32Array(n * 3), v = []; for (let i = 0; i < n; i++) { const c = p.c[i % p.c.length]; a.set([c[0] + p.x + Math.random(), c[1] + p.y + .05, c[2] + p.z + Math.random()], i * 3); v.push([(Math.random() - .5) * 2.4, .6 + Math.random(), (Math.random() - .5) * 2.4]); }
@@ -165,7 +160,7 @@ export class View {
     const b = this.box; if (!b || !this.w) return; const yaw = b.yaw + this.user.yaw, pitch = Math.min(1.45, Math.max(.16, b.pitch + this.user.pitch)), w = Math.max(80, this.w - this.pad.l - this.pad.r), h = Math.max(80, this.h - this.pad.t - this.pad.b), x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2, z = (b.z0 + b.z1) / 2;
     const f = [-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], rt = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)], tan = Math.tan(this.c.fov * Math.PI / 360) / this.h; let d = 4;
     for (const X of [b.x0, b.x1]) for (const Y of [b.y0, b.y1]) for (const Z of [b.z0, b.z1]) { const p = [X - x, Y - y, Z - z], k = q => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]; d = Math.max(d, Math.abs(k(rt)) / (w * tan) - k(f), Math.abs(k(up)) / (h * tan) - k(f)); }
-    this.to = { x, y, z, d: d * this.user.zoom, yaw, pitch }; this.dirty = 1;
+    this.to = { x, y, z, d: Math.min(235, d * this.user.zoom), yaw, pitch }; this.dirty = 1;
   }
   orbit(dx, dy) { this.user.yaw -= dx * .006; this.user.pitch += dy * .005; if (!this.free) { this.user.yaw = Math.max(-.7, Math.min(.7, this.user.yaw)); this.user.pitch = Math.max(-.5, Math.min(.4, this.user.pitch)); } this.fit(); }
   zoom(k) { this.user.zoom = Math.max(.35, Math.min(2.2, this.user.zoom * k)); this.fit(); }
@@ -178,13 +173,14 @@ export class View {
   tick(dt) {
     this.time += dt; let move = false; const k = 1 - Math.exp(-dt * 7); for (const q in this.to) { const e = this.to[q] - this.cur[q]; if (Math.abs(e) > .0005) { this.cur[q] += e * k; move = true; } }
     for (const a of this.anim.slice()) { a.t += dt; const f = Math.min(1, a.t / a.dur); a.f(f); if (f === 1) { this.anim.splice(this.anim.indexOf(a), 1); a.end?.(); } move = true; }
-    for (const n in this.folk) if (this.folk[n].visible) this.folk[n].rotation.y = this.cur.yaw;
-    if (this.held) { paint(this.held, this.held.userData.ok ? '#fff3cf' : '#b0392a', this.held.userData.ok ? .18 : .55); }
+    const live = !calm && this.here, idle = live && live.length && this.time - (this.posed || 0) > Math.max(.045, (this.cost || 0) * 5); // 사람만 움직일 때는 천천히, 느린 기기에서는 더 드물게 그린다
+    if (live && (move || idle)) { const q = 1 - Math.exp(-(this.time - (this.posed || 0)) * 6); for (const p of live) { p.o.rotation.y += (p.yaw - p.o.rotation.y) * q; p.pose(this.time); } this.posed = this.time; move = true; }
+    if (this.held) { paint(this.held, this.held.userData.ok ? '#fff3cf' : this.held.userData.bad, this.held.userData.ok ? .18 : .55); }
     if (this.lit) { this.plan.material.uniforms.t.value = this.time; move = true; }
-    if (!move && !this.dirty) return; this.dirty = Math.max(0, (this.dirty === true ? 2 : this.dirty || 0) - .5); this.place(); this.r.render(this.s, this.c);
+    if (!move && !this.dirty) return; this.dirty = Math.max(0, (this.dirty === true ? 2 : this.dirty || 0) - .5); this.place(); const t0 = performance.now(); this.r.render(this.s, this.c); this.cost = Math.min(.4, (this.cost || 0) * .8 + (performance.now() - t0) / 5000);
   }
   // 칸 좌표를 화면 좌표로
-  screen(x, y, z) { const v = this.v.set(x + this.now.position.x, y, z + this.now.position.z).project(this.c); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h]; }
+  screen(x, y, z) { const v = this.v.set(x + this.now.position.x, y + this.now.position.y, z + this.now.position.z).project(this.c); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h]; }
   cell() { const a = this.screen(0, 0, this.b.d / 2), b = this.screen(W, 0, this.b.d / 2); return Math.hypot(a[0] - b[0], a[1] - b[1]) / W; }
   hit(px, py) { this.ray.setFromCamera({ x: px / this.w * 2 - 1, y: 1 - py / this.h * 2 }, this.c); const h = this.ray.intersectObjects([...this.meshes.values()], false)[0]; return h ? h.object.userData.id : null; }
 }
