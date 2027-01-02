@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>아브라함: 약속의 땅을 향한 여정</title>
+<meta name="description" content="아브라함과 함께 장애물을 피해 약속의 땅으로 달리는 게임. 설치 없이 PC와 휴대폰에서 바로 할 수 있습니다.">
+<meta name="theme-color" content="#b45309">
+<meta property="og:title" content="아브라함: 약속의 땅을 향한 여정">
+<meta property="og:description" content="아브라함과 함께 장애물을 피해 약속의 땅으로 달리는 게임">
+<meta property="og:image" content="https://joshua-sungeun-kim.github.io/joshua.kim.github.io/abraham/img/og.jpg">
+<link rel="icon" href="img/face.webp">
+<link rel="preload" href="font/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="c" aria-label="사막을 달리는 아브라함"></canvas>
+
+  <div id="hud" hidden>
+    <dl>
+      <div class="far"><dt>거리</dt><dd id="hm">0m</dd></div>
+      <div><dt>속도</dt><dd id="hs">4.0x</dd></div>
+      <div><dt>시간</dt><dd id="ht">낮</dd></div>
+    </dl>
+    <ol id="marks" aria-label="아브라함의 여정 이야기"></ol>
+  </div>
+  <div id="bar">
+    <button id="bmusic" aria-label="배경음악"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path class="off" d="M3 3l18 18"/></svg></button>
+    <button id="bsfx" aria-label="효과음"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/><path class="off" d="M3 3l18 18"/></svg></button>
+    <button id="bpause" aria-label="일시정지" title="일시정지" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+</main>
+
+<div id="pad">
+  <button id="bjump" class="key" tabindex="-1">JUMP</button>
+  <button id="bslide" class="key" tabindex="-1">SLIDE</button>
+</div>
+
+<section id="title" class="veil">
+  <div class="in">
+    <h1 class="plate"><i></i><i></i><i></i><i></i>약속의 땅을 향한 여정</h1>
+    <p class="call">Click and follow me!!</p>
+    <button id="go" class="big">게임 시작하기</button>
+    <div class="how">
+      <h2>게임방법</h2>
+      <ol>
+        <li>스페이스바를 누르거나 화면을 눌러 점프</li>
+        <li>까마귀는 <b>↓</b> 키나 SLIDE 단추를 누르고 있는 동안 피할 수 있어요</li>
+        <li>최대한 멀리 여행해서 높은 점수 달성</li>
+      </ol>
+      <ul class="cast">
+        <li><img src="img/rock.webp" alt="">바위</li><li><img src="img/cactus.webp" alt="">선인장</li><li><img src="img/tent.webp" alt="">텐트</li><li><img src="img/sheep.webp" alt="">양</li><li><img src="img/bush.webp" alt="">덤불</li><li><img src="img/crow.webp" alt="">까마귀</li>
+      </ul>
+      <p>500m, 1000m, 1200m 지점에서 아브라함의 여정 이야기를 만나보세요!</p>
+      <button id="rec1" class="lime">내 기록 보기</button>
+    </div>
+  </div>
+</section>
+
+<section id="pause" class="veil dim" hidden><div class="box">
+  <h2>일시정지</h2>
+  <div class="in2"><button id="resume" class="big">계속하기</button></div>
+</div></section>
+
+<section id="story" class="veil dim" hidden><div class="box" id="storyBox">
+  <h2 id="sm"></h2>
+  <div class="in2"><h3 id="st"></h3><p id="sx"></p><button id="next" class="big">계속하기</button></div>
+</div></section>
+
+<section id="over" class="veil dim" hidden><div class="box">
+  <h2>여정 완료!</h2>
+  <div class="in2"><p id="om" class="strong"></p><p id="ob"></p><button id="again" class="big">다시 여행하기</button><button id="rec2" class="lime">내 기록 보기</button></div>
+</div></section>
+
+<section id="records" class="veil dim" hidden><div class="box">
+  <h2>아브라함 여행 TOP 10</h2>
+  <div class="in2"><ol id="rl"></ol><p id="rn">아직 기록이 없어요. 첫 여행을 떠나 보세요!</p><p class="note">이 기기에서 달린 기록입니다.</p><button id="rclose" class="big">닫기</button></div>
+</div></section>
+
+<noscript>이 게임을 하려면 JavaScript를 켜 주세요.</noscript>
+<script type="module" src="game.js"></script>
+</body>
+</html>
