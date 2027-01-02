@@ -9,6 +9,9 @@
 <meta property="og:title" content="노아의 방주">
 <meta property="og:description" content="설계도에 나무를 맞춰 쌓아 백이십 년 동안 방주를 짓습니다.">
 <meta property="og:image" content="img/title.webp">
+<script>
+{ const q = new URLSearchParams(location.search); if (q.has('code') || q.has('error')) { window.authBack = { code: q.get('code'), error: q.get('error') }; for (const k of ['code', 'error', 'error_code', 'error_description']) q.delete(k); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); } }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Song+Myung&display=swap">
@@ -40,7 +43,10 @@
   <div class="in">
     <h1>노아의 방주</h1>
     <p>나무를 맞춰 쌓아 백이십 년 동안 배를 짓습니다.<br>지금은 바닥을 놓고 1층을 세우는 마흔 해까지 할 수 있습니다.</p>
-    <button id="go" class="big">시작하기</button>
+    <div class="tacts">
+      <button id="go" class="big">시작하기</button>
+      <button id="acctOpen" class="quiet" hidden>로그인하고 저장하기</button>
+    </div>
   </div>
 </section>
 
@@ -58,7 +64,28 @@
 </section>
 
 <section id="menu" class="full" hidden role="dialog" aria-label="메뉴"></section>
+<section id="acct" class="full" hidden role="dialog" aria-modal="true" aria-labelledby="acctTitle">
+  <div class="wrap">
+    <div class="top"><h2 id="acctTitle">계정</h2><button class="big" id="acctClose">돌아가기</button></div>
+    <div class="acct-box" id="acctIn">
+      <p>로그인하면 방주 진행과 들은 이야기가 계정에 저장되어 휴대폰과 PC에서 이어 할 수 있습니다. 〈목자, 다윗〉, 〈솔로몬 메이커〉와 같은 계정으로 연결됩니다.</p>
+      <button class="with" id="with-kakao" data-acct="kakao" hidden></button>
+      <button class="with" id="with-google" data-acct="google" hidden></button>
+      <p class="note" id="acctWeb" hidden>Google 로그인은 앱 안에서 열린 화면에서는 쓸 수 없습니다. 크롬이나 사파리로 열어 주세요.</p>
+      <p class="note">로그인하지 않아도 게임은 끝까지 할 수 있습니다. 만 14세 미만은 로그인하지 않고 이용해 주세요. <a href="../shared/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+    </div>
+    <div class="acct-box" id="acctOn" hidden>
+      <p id="acctWho"></p>
+      <p class="note" id="acctState"></p>
+      <button class="line2" data-acct="out">로그아웃</button>
+      <button class="line2 acct-del" data-acct="del" id="acctDel">계정과 저장 기록 삭제</button>
+      <p class="note"><a href="../shared/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+    </div>
+    <p class="note" id="acctMsg" role="status"></p>
+  </div>
+</section>
 <section id="end" class="full" hidden></section>
+<div id="acctToast" role="status" aria-live="polite" hidden></div>
 <noscript>이 게임은 자바스크립트를 켜야 할 수 있습니다.</noscript>
 <script type="module" src="js/main.js"></script>
 </body>

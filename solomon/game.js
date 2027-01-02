@@ -39,7 +39,8 @@ function order(ev){
   for (let n=2; n>0; n--){ x = (x*1103515245 + 12345) % 2147483648; const k = Math.floor(x/65536) % (n+1); [a[n],a[k]] = [a[k],a[n]]; }
   return a;
 }
-function save(){ store.set(KEY, S); window.claude?.hot?.snapshot?.(() => ({ S })); }
+let onDirty = null;
+function save(){ store.set(KEY, S); onDirty?.(); window.claude?.hot?.snapshot?.(() => ({ S })); }
 
 let bgNow = -1, stopFx = () => {};
 function scene(bg, kind){
@@ -122,7 +123,7 @@ function result(p, ev){
 /* 미니게임: 이야기 안에서도, 놀이마당에서도 같은 화면을 쓴다 */
 const best = () => store.get(MINIKEY) || {};
 function mini(p, s){
-  const b = best(); if (!(s.game in b)) { b[s.game] = 1; store.set(MINIKEY, b); } // 만난 놀이는 놀이마당에 열린다
+  const b = best(); if (!(s.game in b)) { b[s.game] = 1; store.set(MINIKEY, b); onDirty?.(); } // 만난 놀이는 놀이마당에 열린다
   intro(p, s.game, s.lv, n => {
     const had = S.stars[s.k] || 0; if (n > had) { S.stars[s.k] = n; S.W += n-had; save(); king(s.ch, "up"); }
   }, next, "이야기로 돌아가기", "이번 놀이는 건너뛰기");
@@ -141,7 +142,7 @@ function intro(p, game, lv, score, leave, leaveText, skipText){
   }
   function over(n, line){
     const p = screen(); music(); scene(G.bg, "미니게임");
-    const b = best(), k = game+lv; if (n > (b[k]||0)) { b[k] = n; store.set(MINIKEY, b); }
+    const b = best(), k = game+lv; if (n > (b[k]||0)) { b[k] = n; store.set(MINIKEY, b); onDirty?.(); }
     score(n); Sound.play(n>1 ? "up" : "tap");
     p.append(el("h2","", ["괜찮습니다","해냈습니다","잘했습니다","훌륭합니다"][n]), starRow(n), el("p","",line));
     if (n < 3) p.append(el("p","ref","다시 해서 별을 더 모으면 가장 좋은 기록만 남습니다."));
@@ -173,7 +174,7 @@ function ending(){
 }
 function end(p){
   const k = ending(), e = ENDINGS[k], got = new Set(store.get(ENDKEY) || []), total = Object.values(S.stars).reduce((a,b) => a+b, 0), max = 3*FLOW.filter(s => s.t==="mini").length;
-  got.add(k); store.set(ENDKEY, [...got]); scene(11);
+  got.add(k); store.set(ENDKEY, [...got]); onDirty?.(); scene(11);
   p.append(el("h2","",e.t), el("p","",e.p), el("p","delta",`마지막 지혜 ${wisdom()}, ${LOOKS[level()>>1]}`), el("p","",`${Object.keys(STATS).map(k => `${STATS[k][0]} ${S.st[k]}`).join(", ")}. 은 ${S.gold}, 배운 기술 ${S.skills.length}가지, 보물 ${S.trove.length}개, 미니게임 별 ${total} / ${max}.`));
   const ends = el("ul","ends");
   Object.entries(ENDINGS).forEach(([n,x]) => ends.append(el("li", got.has(n) ? "got" : "", got.has(n) ? x.t : "아직 못 본 엔딩")));
@@ -203,6 +204,29 @@ function migrate(){
 // 육성이 없던 때의 저장에는 지나온 날만큼 자란 능력치를 채워 준다
 function upgrade(s){ if (s.st) return s; const g = grow(FLOW[at(s.at)].ch); for (const k of ["j","m","r"]) g.st[k] = Math.min(100, g.st[k] + (s[k]||0)); return Object.assign(s, g, s.phase === "result" ? {} : { phase:"story" }); }
 const stored = () => { const s = store.get(KEY); return valid(s) ? upgrade(s) : migrate(); };
+
+window.SolomonAccount = {
+  isIdle: () => !$("title").hidden,
+  valid: s => valid(s),
+  upgrade: s => upgrade(s),
+  rankOf: s => s && valid(s) ? at(s.at) : -1,
+  read: () => ({ run: S || stored(), endings: store.get(ENDKEY) || [], mini: best() }),
+  apply({ run, endings, mini }, { idle } = {}) {
+    store.set(ENDKEY, endings);
+    store.set(MINIKEY, mini);
+    if (idle) {
+      if (run) store.set(KEY, run); else try { localStorage.removeItem(KEY); } catch {}
+      S = null;
+      home();
+    }
+  },
+  reset() {
+    for (const k of [KEY, OLDKEY, ENDKEY, MINIKEY]) try { localStorage.removeItem(k); } catch {}
+    S = null;
+    if (!$("title").hidden) home();
+  },
+  onDirty(fn) { onDirty = fn; },
+};
 
 drawGauge($("tg")); drawGauge($("gg"));
 requestAnimationFrame(() => requestAnimationFrame(() => fill($("tg"), 100)));

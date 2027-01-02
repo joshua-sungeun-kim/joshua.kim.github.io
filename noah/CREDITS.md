@@ -8,4 +8,5 @@
 - 성경 본문: 개역한글(1961), 창세기 5장, 6장, 11장.
 - 이야기: 성경에 없는 장면과 인물(게렛, 나할, 아다 등)은 이 게임을 위해 지어냈습니다.
 - 3D 라이브러리: three.js 0.187.0(MIT), `david/vendor/three.min.js`를 함께 씁니다.
+- 로그인: Supabase auth-js (MIT), `david/vendor/auth.min.js`와 `shared/auth.js`를 함께 씁니다.
 - 글꼴: Song Myung, Gowun Dodum(SIL OFL 1.1, Google Fonts).

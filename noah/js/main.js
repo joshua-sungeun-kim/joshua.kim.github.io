@@ -6,12 +6,13 @@ import { STORIES as TALE1, CAST as CAST1, RECALL } from './story1.js';
 import { STORIES2, CAST2, RECALL2 } from './story2.js';
 import { View } from './view.js';
 import * as snd from './sound.js';
+import { initAccount } from './account.js';
 const $ = id => document.getElementById(id), KEY = 'noah.v1', TEST = new URLSearchParams(location.search).has('test'), CH = [...CH1, ...CH2], LAST = CH.length, STORIES = [...TALE1, ...STORIES2], CAST = { ...CAST1, ...CAST2 };
 const seg = y => (y - 1) % 20, base = y => y > 20 ? 1 : 0, last = y => y % 20 === 0; // 방주 길이의 몇째 구간인지, 이 장의 나무가 놓이기 시작하는 높이, 장의 마지막 해인지
 const BASE = fresh().heart, FACE = ['noah', 'japheth', 'shem', 'adah', ...PEOPLE], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-let S, had = false, warned = false; try { const o = JSON.parse(localStorage.getItem(KEY)); S = migrate(o); had = !!o && (S.year > 1 || S.phase !== 'intro'); } catch { S = fresh(); } if (S.year > LAST) { S.year = LAST; S.phase = 'end'; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!warned) { warned = true; say('이 브라우저에는 진행이 저장되지 않습니다.', 1); } } };
+let S, had = false, warned = false, acct = null; try { const o = JSON.parse(localStorage.getItem(KEY)); S = migrate(o); had = !!o && (S.year > 1 || S.phase !== 'intro'); } catch { S = fresh(); } if (S.year > LAST) { S.year = LAST; S.phase = 'end'; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!warned) { warned = true; say('이 브라우저에는 진행이 저장되지 않습니다.', 1); } } acct?.notifyDirty(); };
 let view; try { view = new View($('c')); } catch (e) { console.error(e); $('title').innerHTML = '<div class="in"><h1>노아의 방주</h1><p>이 브라우저에서는 3D 화면을 켤 수 없습니다. 다른 브라우저로 열어 주세요.</p></div>'; throw e; }
 
 /* 알림과 머리글 */
@@ -134,8 +135,8 @@ const upc = e => { const had = pts.delete(e.pointerId); gap = 0; if (!had || !ta
 cv.addEventListener('pointerup', upc); cv.addEventListener('pointercancel', upc); cv.addEventListener('wheel', e => { e.preventDefault(); view.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 function kbShow() { const h = sel(); if (!h) return; const s = size(h.c), k = B.kb ||= { x: (W - s[0]) >> 1, z: (B.bay.d - s[2]) >> 1 }; k.x = Math.max(0, Math.min(W - s[0], k.x)); k.z = Math.max(0, Math.min(B.bay.d - s[2], k.z)); const c = B.bay.check(h.c, k.x, k.z); view.hold({ key: h.id + ':' + (h.k || 0), id: h.id, c: h.c, x: k.x, z: k.z, y: c.y, ok: c.ok }); return c; }
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') { if (!$('menu').hidden) return closeMenu(); if (B && B.sel !== null) return pick(null); if (!$('hud').hidden && $('story').hidden) openMenu(); return; }
-  if (!B || B.wait || D?.on || !$('menu').hidden || !$('story').hidden) { if (D?.on && e.code === 'KeyR') spin(); return; } const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code], btn = document.activeElement?.tagName === 'BUTTON';
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') { if (!$('acct').hidden) return acct?.close(); if (!$('menu').hidden) return closeMenu(); if (B && B.sel !== null) return pick(null); if (!$('hud').hidden && $('story').hidden) openMenu(); return; }
+  if (!B || B.wait || D?.on || !$('menu').hidden || !$('acct').hidden || !$('story').hidden) { if (D?.on && e.code === 'KeyR') spin(); return; } const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code], btn = document.activeElement?.tagName === 'BUTTON';
   if (/^(Digit|Numpad)[1-9]$/.test(e.code)) { const h = B.hand[+e.code.slice(-1) - 1]; if (h) { pick(h.id); kbShow(); } } else if (e.code === 'KeyR') spin(); else if (e.code === 'KeyQ') spin(3); else if (e.code === 'KeyT') cut(); else if (e.code === 'KeyH') help(); else if (e.code === 'Backspace') undo();
   else if (go && B.sel !== null) { kbShow(); B.kb.x += go[0]; B.kb.z += go[1]; kbShow(); } else if ((e.code === 'Enter' || e.code === 'Space') && B.kb && B.sel !== null) { const h = sel(), c = kbShow(); if (c.ok) put(h.id, h.c, B.kb.x, B.kb.z); else say(WHY[fits(h.c) ? c.why : 'turn'], 1, 1800); } else return; e.preventDefault(); if (btn && go) document.activeElement.blur();
 });
@@ -187,8 +188,8 @@ function tour() {
 /* 메뉴 */
 function openMenu() {
   const e = $('menu'), l = STORIES.filter(s => S.seen.includes(s.id)); let sure = false; e.hidden = false; e.scrollTop = 0;
-  const draw = () => { e.innerHTML = `<div class="wrap"><div class="top"><h2>메뉴</h2><button class="big" id="mx">돌아가기</button></div><div class="set"><button id="mm" aria-pressed="${S.music}">음악 ${S.music ? '켜짐' : '꺼짐'}</button><button id="ms" aria-pressed="${!S.mute}">효과음 ${S.mute ? '꺼짐' : '켜짐'}</button><button id="mr" class="warn">${sure ? '정말 모두 지우고 새로 시작' : '처음부터 다시'}</button></div><h3>조작법</h3><ul class="how"><li>조각을 끌어다 설계도 위에 놓습니다. 조각을 누르고 설계도를 눌러도 됩니다.</li><li>고른 조각을 한 번 더 누르면 돌아갑니다.</li><li>놓인 조각을 누르면 들어냅니다.</li><li>키보드: 숫자로 고르고, 화살표로 옮기고, <span>Enter</span>로 놓습니다. R 돌리기, T 톱질, H 도움말.</li></ul><h3>지금까지 들은 이야기 (${l.length}/${STORIES.length})</h3><div class="rd">${l.map(s => `<button data-s="${s.id}"><img src="img/${s.img}.webp" alt="" loading="lazy">${esc(s.t)}</button>`).join('')}</div><h3>출처</h3><p>그림, 음악, 나무 놓는 소리는 ElevenLabs로 만들었습니다. 톱과 나무 쓰러지는 소리는 anvolworks의 CC0 효과음입니다. 성경 본문은 개역한글(1961)입니다. 글꼴은 Song Myung과 Gowun Dodum(SIL OFL), 3D는 three.js(MIT)를 씁니다.</p></div>`; }; draw(); $('mx').focus();
-  e.onclick = async ev => { const b = ev.target.closest('button'); if (!b) return; snd.wake(); if (b.id === 'mx') return closeMenu(); if (b.id === 'mm') { S.music = !S.music; snd.setMusic(S.music); } else if (b.id === 'ms') { S.mute = !S.mute; snd.setSound(!S.mute); } else if (b.id === 'mr') { if (sure) { const k = { mute: S.mute, music: S.music }; S = { ...fresh(), ...k }; save(); return location.reload(); } sure = true; } else if (b.dataset.s) { e.hidden = true; await story(STORIES.find(s => s.id === b.dataset.s), true); e.hidden = false; snd.music(S.phase === 'end' ? 'tale' : 'day'); return; } save(); draw(); };
+  const draw = () => { e.innerHTML = `<div class="wrap"><div class="top"><h2>메뉴</h2><button class="big" id="mx">돌아가기</button></div><div class="set"><button id="mm" aria-pressed="${S.music}">음악 ${S.music ? '켜짐' : '꺼짐'}</button><button id="ms" aria-pressed="${!S.mute}">효과음 ${S.mute ? '꺼짐' : '켜짐'}</button>${acct?.isAvailable() ? `<button id="ma">${esc(acct.label())}</button>` : ''}<button id="mr" class="warn">${sure ? '정말 모두 지우고 새로 시작' : '처음부터 다시'}</button></div><h3>조작법</h3><ul class="how"><li>조각을 끌어다 설계도 위에 놓습니다. 조각을 누르고 설계도를 눌러도 됩니다.</li><li>고른 조각을 한 번 더 누르면 돌아갑니다.</li><li>놓인 조각을 누르면 들어냅니다.</li><li>키보드: 숫자로 고르고, 화살표로 옮기고, <span>Enter</span>로 놓습니다. R 돌리기, T 톱질, H 도움말.</li></ul><h3>지금까지 들은 이야기 (${l.length}/${STORIES.length})</h3><div class="rd">${l.map(s => `<button data-s="${s.id}"><img src="img/${s.img}.webp" alt="" loading="lazy">${esc(s.t)}</button>`).join('')}</div><h3>출처</h3><p>그림, 음악, 나무 놓는 소리는 ElevenLabs로 만들었습니다. 톱과 나무 쓰러지는 소리는 anvolworks의 CC0 효과음입니다. 성경 본문은 개역한글(1961)입니다. 글꼴은 Song Myung과 Gowun Dodum(SIL OFL), 3D는 three.js(MIT), 로그인은 Supabase auth-js(MIT)를 씁니다. <a href="../shared/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p></div>`; }; draw(); $('mx').focus();
+  e.onclick = async ev => { const b = ev.target.closest('button'); if (!b) return; snd.wake(); if (b.id === 'mx') return closeMenu(); if (b.id === 'ma') return acct?.open(b); if (b.id === 'mm') { S.music = !S.music; snd.setMusic(S.music); } else if (b.id === 'ms') { S.mute = !S.mute; snd.setSound(!S.mute); } else if (b.id === 'mr') { if (sure) { const k = { mute: S.mute, music: S.music }; S = { ...fresh(), ...k }; save(); await acct?.flush(); return location.reload(); } sure = true; } else if (b.dataset.s) { e.hidden = true; await story(STORIES.find(s => s.id === b.dataset.s), true); e.hidden = false; snd.music(S.phase === 'end' ? 'tale' : 'day'); return; } save(); draw(); };
 }
 function closeMenu() { $('menu').hidden = true; $('mbtn').focus({ preventScroll: true }); } $('mbtn').onclick = openMenu;
 
@@ -203,8 +204,33 @@ async function run() {
     else if (S.phase === 'end') await end(); else { S.phase = 'prep'; S.cur = null; save(); }
   }
 }
+function refreshTitle() {
+  had = S.year > 1 || S.phase !== 'intro';
+  $('go').textContent = S.phase === 'end' ? S.year < LAST ? '이어서 하기, 2장' : '2장 돌아보기' : had ? `이어서 하기, ${S.year}년` : '시작하기';
+  past(0); overview(1); layout();
+}
 if (S.phase === 'build' && (!S.cur || !['near', 'far'].includes(S.cur.forest))) { S.phase = 'prep'; S.cur = null; } snd.setSound(!S.mute); snd.setMusic(S.music);
-$('go').textContent = S.phase === 'end' ? S.year < LAST ? '이어서 하기, 2장' : '2장 돌아보기' : had ? `이어서 하기, ${S.year}년` : '시작하기'; past(0); overview(1); layout();
+refreshTitle();
 $('go').onclick = () => { snd.wake(); $('title').hidden = true; run(); };
+acct = initAccount({
+  lastYear: LAST,
+  readState: () => S,
+  applyState(next) {
+    const audio = { mute: S.mute, music: S.music };
+    S = { ...migrate(next), ...audio };
+    if (S.year > LAST) { S.year = LAST; S.phase = 'end'; }
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+    if (!$('title').hidden) refreshTitle();
+  },
+  resetState() {
+    const audio = { mute: S.mute, music: S.music };
+    S = { ...fresh(), ...audio };
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+    if (!$('title').hidden) refreshTitle();
+    else location.reload();
+  },
+  isIdle: () => !$('title').hidden,
+  onUpdate: () => { const b = $('ma'); if (b) b.textContent = acct.label(); },
+});
 if (TEST) window.N = { view, get S() { return S; }, get B() { return B; }, auto() { const k = hint(B.bay, B.hand); if (k.put) { const h = B.hand.find(h => h.id === k.put.id); return put(h.id, k.put.c, k.put.x, k.put.z); } return lift(k.lift); }, step(s = .05) { view.tick(s); } };
-let t0 = 0; function frame(t) { const dt = Math.min(.05, (t - t0) / 1000 || 0); t0 = t; if (!document.hidden && $('title').hidden && $('story').hidden && $('menu').hidden) view.tick(dt); requestAnimationFrame(frame); } requestAnimationFrame(frame);
+let t0 = 0; function frame(t) { const dt = Math.min(.05, (t - t0) / 1000 || 0); t0 = t; if (!document.hidden && $('title').hidden && $('story').hidden && $('menu').hidden && $('acct').hidden) view.tick(dt); requestAnimationFrame(frame); } requestAnimationFrame(frame);

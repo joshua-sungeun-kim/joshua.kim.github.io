@@ -7,6 +7,9 @@
 <meta property="og:title" content="솔로몬 메이커">
 <meta property="og:description" content="일곱 날의 이야기와 일곱 가지 미니게임으로 솔로몬을 지혜의 왕으로 키워 보세요.">
 <meta property="og:image" content="https://joshua-sungeun-kim.github.io/joshua.kim.github.io/solomon/img/s23.jpg">
+<script>
+{ const q = new URLSearchParams(location.search); if (q.has('code') || q.has('error')) { window.authBack = { code: q.get('code'), error: q.get('error') }; for (const k of ['code', 'error', 'error_code', 'error_description']) q.delete(k); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); } }
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--lapis:#1e44a8;--deep:#132d75;--stone:#fffdf8;--ink:#1a2140;--soft:#566080;--pome:#b5202f;--line:#d5d9e6}
@@ -216,6 +219,20 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 @media(max-width:899px){.playing .scene,.playing .king{display:none}.playing .panel{margin-top:4px}}
 @media(min-width:900px){.playing .scene{display:none}.playing .panel{border-radius:16px;grid-row:2/4;align-self:start}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 계정 모달과 알림 */
+.acct-back{position:fixed;inset:0;z-index:40;background:rgba(19,45,117,.74);display:grid;place-items:center;padding:18px;overflow:auto}
+.acct-card{width:100%;max-width:440px;background:var(--stone);color:var(--ink);border-radius:16px;padding:22px 20px;display:grid;gap:12px;box-shadow:0 16px 40px rgba(10,22,60,.45);text-align:start}
+.acct-card h2{font-size:24px}
+.acct-card .note{font-size:14px;color:var(--soft);line-height:1.55}
+.acct-card .note:empty{display:none}
+.acct-card a{color:var(--lapis);text-underline-offset:3px}
+.acct-box{display:grid;gap:10px}
+.with{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:12px 16px;font-weight:600;border:2px solid var(--line)}
+.with svg{width:20px;height:20px;flex:none}
+#with-kakao{background:#FEE500;color:#000000d9;border-color:#e5ce00}
+#with-google{background:#fff;color:#1f1f1f}
+.acct-del{border:2px solid var(--pome);color:var(--pome);border-radius:12px;padding:10px 16px;font-weight:600;background:#fff}
+.acct-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;background:var(--deep);color:#fff;border:2px solid #f6c945;border-radius:12px;padding:10px 16px;max-width:min(92vw,440px);text-align:center;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 </style></head><body>
 <main id="title">
  <h1>솔로몬 메이커</h1>
@@ -223,6 +240,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
  <div class="gauge" id="tg" aria-hidden="true"></div>
  <p class="lead">어수룩한 소년을 지혜의 왕으로 키워 보세요. 철마다 일정을 짜고, 사람을 만나고, 길을 떠나세요. 그렇게 키운 솔로몬이 마지막 이야기를 정합니다.</p>
  <div class="btns"><button class="main" id="cont" hidden></button><button class="main" id="go">처음부터 시작</button><button class="pale" id="yard" hidden>놀이마당</button></div>
+ <button class="quiet" id="acctOpen" type="button" hidden>로그인하고 저장하기</button>
  <p class="warn" id="warn" role="status"></p>
 </main>
 <main id="game" hidden>
@@ -237,6 +255,28 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
  </section>
  <section class="panel" id="panel" tabindex="-1"></section>
 </main>
+<div class="acct-back" id="acctModal" role="dialog" aria-modal="true" aria-labelledby="acctTitle" hidden>
+ <div class="acct-card">
+  <h2 id="acctTitle">계정</h2>
+  <div class="acct-box" id="acctIn">
+   <p>로그인하면 진행 상황과 본 엔딩, 놀이마당 기록이 계정에 저장되어 휴대폰과 PC에서 이어 할 수 있습니다. 〈목자, 다윗〉, 〈노아의 방주〉와 같은 계정으로 연결됩니다.</p>
+   <button class="with" id="with-kakao" data-acct="kakao" type="button" hidden></button>
+   <button class="with" id="with-google" data-acct="google" type="button" hidden></button>
+   <p class="note" id="acctWeb" hidden>Google 로그인은 앱 안에서 열린 화면에서는 쓸 수 없습니다. 크롬이나 사파리로 열어 주세요.</p>
+   <p class="note">로그인하지 않아도 게임은 끝까지 할 수 있습니다. 만 14세 미만은 로그인하지 않고 이용해 주세요. <a href="../shared/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+  </div>
+  <div class="acct-box" id="acctOn" hidden>
+   <p id="acctWho"></p>
+   <p class="note" id="acctState"></p>
+   <button class="plain" data-acct="out" type="button">로그아웃</button>
+   <button class="acct-del" data-acct="del" id="acctDel" type="button">계정과 저장 기록 삭제</button>
+   <p class="note"><a href="../shared/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+  </div>
+  <p class="note" id="acctMsg" role="status"></p>
+  <button class="plain" id="acctClose" type="button">닫기</button>
+ </div>
+</div>
+<div class="acct-toast" id="acctToast" role="status" aria-live="polite" hidden></div>
 <script src="ui.js"></script>
 <script src="story.js"></script>
 <script src="life.js"></script>
@@ -244,4 +284,5 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 <script src="minigames.js"></script>
 <script src="raise.js"></script>
 <script src="game.js"></script>
+<script type="module" src="account.js"></script>
 </body></html>
