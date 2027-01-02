@@ -2,7 +2,7 @@
 import * as T from '../../david/vendor/three.min.js';
 import { W, BEAM } from './core.js';
 import { INK, NOISE, TONE } from './ink.js';
-import { Person } from './folk.js';
+import { Person, lineScale } from './folk.js';
 const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const SIDE = [[[0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 1, 0]]]; // 면마다 u, v 방향
 const PINE = ['#e2b55c', '#d9a748', '#e8c273', '#cf9a41', '#dfae60'], HARD = ['#6d4630', '#5d3a28', '#7a5138'], RED = ['#b85c3e', '#ad5337', '#c26846'], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -122,9 +122,9 @@ export class View {
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(L, 3)); this.hull = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#35506e', transparent: true, opacity: .75 })); this.hull.visible = false; this.s.add(this.hull);
     this.folk = {};
   }
-  people(list) { // 공사장에 서 있는 사람들. list: [{ n: 이름, x, y, z, yaw, size: 키, big: 배율, up: 고개를 드는 각도 }]
-    for (const n in this.folk) this.folk[n].o.visible = false;
-    for (const { n, x, y, z, yaw, size, big, up } of list) { const p = this.folk[n] ||= new Person(n); if (!p.o.parent) this.s.add(p.o); p.grow(size || p.k.size || 1, big); p.up = up || 0; p.o.visible = true; p.o.position.set(x, y, z); p.y = y; p.yaw = p.o.rotation.y = yaw; p.pose(this.time); } this.dirty = 1;
+  people(list, cut) { // 공사장에 서 있는 사람들. list: [{ n: 이름, x, y, z, yaw, size: 키, big: 배율, up: 고개를 드는 각도 }]
+    const was = new Set(Object.keys(this.folk).filter(n => this.folk[n].o.visible)); for (const n of was) this.folk[n].o.visible = false; // 가까운 새 자리로는 걸어서 간다
+    for (const { n, x, y, z, yaw, size, big, up } of list) { const p = this.folk[n] ||= new Person(n, () => { this.dirty = 2; }); if (!p.o.parent) this.s.add(p.o); p.grow(size || p.k.size || 1, big); p.up = up || 0; const o = p.o, near = !cut && was.has(n) && !calm && Math.hypot(x - o.position.x, z - o.position.z) < 9 && Math.abs(y - o.position.y) < .5; o.visible = true; if (near) p.go(x, y, z, yaw); else { o.position.set(x, y, z); p.y = y; p.yaw = o.rotation.y = yaw; p.to = null; p.placed = true; } p.pose(this.time); } this.dirty = 1;
   }
   get here() { return Object.values(this.folk).filter(p => p.o.visible); }
   act(n) { if (!calm) this.here.forEach((p, i) => p.do(typeof n === 'function' ? n(i) : n, this.time + i * .12)); }
@@ -164,7 +164,7 @@ export class View {
   }
   orbit(dx, dy) { this.user.yaw -= dx * .006; this.user.pitch += dy * .005; if (!this.free) { this.user.yaw = Math.max(-.7, Math.min(.7, this.user.yaw)); this.user.pitch = Math.max(-.5, Math.min(.4, this.user.pitch)); } this.fit(); }
   zoom(k) { this.user.zoom = Math.max(.35, Math.min(2.2, this.user.zoom * k)); this.fit(); }
-  size(w, h, pad) { this.w = w; this.h = h; this.pad = pad; this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.setSize(w, h, false); this.c.aspect = w / h; this.fit(); this.cur = { ...this.to }; }
+  size(w, h, pad) { this.w = w; this.h = h; this.pad = pad; this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.setSize(w, h, false); lineScale(this.c.fov, h); this.c.aspect = w / h; this.fit(); this.cur = { ...this.to }; }
   place() {
     const a = this.cur, c = this.c; c.position.set(a.x + Math.sin(a.yaw) * Math.cos(a.pitch) * a.d, a.y + Math.sin(a.pitch) * a.d, a.z + Math.cos(a.yaw) * Math.cos(a.pitch) * a.d); c.lookAt(a.x, a.y, a.z);
     c.setViewOffset(this.w, this.h, (this.pad.r - this.pad.l) / 2, (this.pad.b - this.pad.t) / 2, this.w, this.h); c.updateMatrixWorld();
@@ -174,7 +174,7 @@ export class View {
     this.time += dt; let move = false; const k = 1 - Math.exp(-dt * 7); for (const q in this.to) { const e = this.to[q] - this.cur[q]; if (Math.abs(e) > .0005) { this.cur[q] += e * k; move = true; } }
     for (const a of this.anim.slice()) { a.t += dt; const f = Math.min(1, a.t / a.dur); a.f(f); if (f === 1) { this.anim.splice(this.anim.indexOf(a), 1); a.end?.(); } move = true; }
     const live = !calm && this.here, idle = live && live.length && this.time - (this.posed || 0) > Math.max(.045, (this.cost || 0) * 5); // 사람만 움직일 때는 천천히, 느린 기기에서는 더 드물게 그린다
-    if (live && (move || idle)) { const q = 1 - Math.exp(-(this.time - (this.posed || 0)) * 6); for (const p of live) { p.o.rotation.y += (p.yaw - p.o.rotation.y) * q; p.pose(this.time); } this.posed = this.time; move = true; }
+    if (live && (move || idle || live.some(p => p.to))) { const q = 1 - Math.exp(-(this.time - (this.posed || 0)) * 6); for (const p of live) { const d = (p.to ? Math.atan2(p.to[0] - p.o.position.x, p.to[1] - p.o.position.z) : p.yaw) - p.o.rotation.y; p.o.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * q; p.pose(this.time); } this.posed = this.time; move = true; }
     if (this.held) { paint(this.held, this.held.userData.ok ? '#fff3cf' : this.held.userData.bad, this.held.userData.ok ? .18 : .55); }
     if (this.lit) { this.plan.material.uniforms.t.value = this.time; move = true; }
     if (!move && !this.dirty) return; this.dirty = Math.max(0, (this.dirty === true ? 2 : this.dirty || 0) - .5); this.place(); const t0 = performance.now(); this.r.render(this.s, this.c); this.cost = Math.min(.4, (this.cost || 0) * .8 + (performance.now() - t0) / 5000);

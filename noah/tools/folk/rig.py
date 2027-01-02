@@ -22,6 +22,7 @@ for i,x in enumerate(X):
 bad=w.sum(1)<1e-6; print('비중 없음',bad.sum()); w[bad,0]=1; w/=w.sum(1,keepdims=True)
 # 치마: 두 다리를 부드럽게 따라간다
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); zb,zh=RIG['skirt']; arm=w[:,3:9].sum(1)>.5; sk=(X[:,2]<zb)&(X[:,2]>zh)&~arm; rr=np.hypot(X[:,0],X[:,1]-J[0,1]); t=ss(zb,zh,X[:,2])*.8; L=ss(-.085,.085,X[:,0]); q=np.zeros((len(X),15)); q[:,0]=1-t; q[:,9]=t*L; q[:,12]=t*(1-L); mix=(sk*ss(zh-.004,zh+.001,X[:,2]))[:,None]; w=w*(1-mix)+q*mix
+rd=np.stack([X[:,0],X[:,1]-J[0,1],0*X[:,0]],1); rd/=np.linalg.norm(rd,axis=1)[:,None]+1e-9; k_=.85*((X[:,2]<zb)&(X[:,2]>zh-.016)&~arm)[:,None]*((N*rd).sum(1)>-.15)[:,None]; N=N*(1-k_)+rd*k_; N/=np.linalg.norm(N,axis=1)[:,None]+1e-9 # 치마 그늘이 주름마다 끊기지 않게
 # 오른손은 연장을 쥐게 굽힌다
 h=RIG.get('grip',1); S='R'; b=NM.index('handR'); wr=J[b]; ax=tip['handR']-wr; ln=np.linalg.norm(ax); ax/=ln; M=w[:,b]>.5; u=(X-wr)@ax; a_=np.cross(ax,[0,-1.,0]); a_/=np.linalg.norm(a_); fr=np.cross(a_,ax) # 손가락 줄은 앞뒤로 늘어선다
 pn=np.array([1.,0,0]); pn-=ax*(pn@ax); pn/=np.linalg.norm(pn); hg=np.cross(ax,pn)
