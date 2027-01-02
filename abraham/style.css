@@ -1,0 +1,91 @@
+@font-face { font-family: Galmuri; src: url(font/Galmuri11-Bold.woff2) format("woff2"); font-display: swap; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+:root { --brown: #713f12; --amber: #fbbf24; --cream: #fffbeb; --lime: #4d7c0f; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  display: flex; flex-direction: column; height: 100dvh;
+  background: #3f7d1c url(img/grass.webp) center / 402px; color: var(--brown);
+  font: 16px/1.6 Galmuri, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; border: 0; border-radius: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+ol, ul { list-style: none; padding: 0; }
+
+#stage { position: relative; flex: 1; min-height: 0; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+/* 달리는 동안의 정보 */
+#hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); pointer-events: none; }
+#hud dl { display: flex; gap: 4px 14px; align-items: baseline; padding: 4px 12px; background: rgba(255, 251, 235, .88); border: 2px solid var(--amber); }
+#hud dl div { display: flex; gap: 6px; align-items: baseline; font-size: 12px; }
+#hud dd { margin: 0; min-width: 2.6em; }
+#hud .far dd { font-size: 24px; line-height: 1.3; }
+#hs[data-fast="1"] { color: #a16207; } #hs[data-fast="2"] { color: #c2410c; } #hs[data-fast="3"] { color: #dc2626; }
+#marks { display: flex; gap: 6px; margin-top: 6px; font-size: 12px; line-height: 1; }
+#marks li { padding: 5px 7px; background: rgba(255, 251, 235, .88); }
+#marks li.got { background: #15803d; color: #fff; }
+#bar { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 6px; }
+#bar button { width: 44px; height: 44px; padding: 10px; background: #b45309; color: #fef9c3; }
+#bar button:hover { background: #d97706; }
+#bar svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#bar .off { display: none; }
+#bar [aria-pressed="false"] { background: #78716c; }
+#bar [aria-pressed="false"] .off { display: inline; }
+
+/* 점프와 슬라이드 단추: 가로 화면에서는 땅 위에, 세로 화면에서는 풀밭에 놓는다 */
+#pad { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; pointer-events: none;
+  padding: 0 max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.key { width: 84px; height: 60px; font-size: 16px; color: #292524; background: #d6d3d1; pointer-events: auto; touch-action: none;
+  border: 4px solid #1c1917; box-shadow: inset 4px 4px #f5f5f4, inset -4px -4px #78716c; }
+.key:active, .key.on { background: var(--amber); box-shadow: inset 4px 4px #92400e; }
+body:not(.playing) #pad { visibility: hidden; }
+
+/* 첫 화면과 알림 */
+.veil { position: fixed; inset: 0; z-index: 2; display: flex; padding: 64px 16px 16px; overflow: auto; }
+.veil.dim { background: rgba(0, 0, 0, .5); z-index: 4; padding-top: 16px; }
+.in, .box { margin: auto; width: 100%; max-width: 420px; text-align: center; }
+.plate { position: relative; padding: 18px 28px; background: var(--amber); font-size: 24px; line-height: 1.4; font-weight: 400; }
+.plate i { position: absolute; width: 8px; height: 8px; background: #fff; }
+.plate i:nth-child(1) { left: 12px; top: 12px; } .plate i:nth-child(2) { right: 12px; top: 12px; }
+.plate i:nth-child(3) { left: 12px; bottom: 12px; } .plate i:nth-child(4) { right: 12px; bottom: 12px; }
+.call { margin: 14px 0 10px; font-size: 18px; }
+.big { display: block; width: 100%; max-width: 280px; margin: 16px auto 0; padding: 14px 20px; background: #b45309; color: #fff; font-size: 18px; box-shadow: inset -4px -4px #7c2d12; }
+.big:hover { background: #c2410c; }
+#title .big { margin-top: 0; background: #2563eb; box-shadow: inset -4px -4px #1e3a8a; }
+#title .big:hover { background: #1d4ed8; }
+.how { margin-top: 18px; padding: 14px 18px 18px; background: #fff; border: 2px solid #84cc16; color: var(--lime); font-size: 14px; }
+.how h2, .box h2 { font-size: 18px; font-weight: 400; }
+.how ol { margin: 6px 0 12px; text-align: left; counter-reset: n; }
+.how ol li { counter-increment: n; padding-left: 22px; text-indent: -22px; }
+.how ol li::before { content: counter(n) ". "; display: inline-block; width: 22px; text-indent: 0; }
+.cast { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; }
+.cast img { display: block; width: 32px; height: 32px; margin: 0 auto 2px; object-fit: contain; }
+.lime { margin-top: 12px; padding: 10px 20px; min-height: 44px; background: var(--lime); color: #fff; font-size: 14px; }
+.lime:hover { background: #3f6212; }
+
+.box { background: var(--cream); border: 4px solid #f59e0b; }
+.box h2 { padding: 10px 16px; background: #b45309; color: #fef9c3; }
+.box[data-tone="b"] h2 { background: #1d4ed8; } .box[data-tone="c"] h2 { background: #15803d; }
+.in2 { padding: 20px; }
+.in2 h3 { margin-bottom: 8px; font-size: 20px; font-weight: 400; }
+.in2 .strong { font-size: 18px; }
+.note { font-size: 12px; }
+#rl li { display: flex; justify-content: space-between; padding: 4px 8px; counter-increment: r; }
+#rl li:nth-child(odd) { background: #fef3c7; }
+#rl { counter-reset: r; margin-bottom: 10px; }
+#rl li::before { content: counter(r); width: 2em; text-align: left; }
+#rl b { flex: 1; text-align: left; font-weight: 400; }
+
+@media (orientation: portrait) and (max-width: 700px) {
+  body.playing #pad, #pad { position: static; flex: 0 0 30%; align-items: center; gap: 14px; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); }
+  .key { flex: 1; width: auto; height: 100%; max-height: 150px; font-size: 24px; }
+  #hud dl { flex-wrap: wrap; max-width: 210px; } #hud .far { flex: 0 0 100%; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .veil { padding-top: 12px; }
+  .in { max-width: 720px; display: grid; grid-template-columns: 1fr 1.25fr; grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; padding-right: 110px; }
+  .plate { grid-area: 1 / 1; font-size: 20px; padding: 16px 20px; } .call { grid-area: 2 / 1; } #title .big { grid-area: 3 / 1; } .how { grid-area: 1 / 2 / 4 / 3; margin: 0; }
+  .in2 { padding: 12px 20px 16px; } .box .big { margin-top: 10px; }
+}

@@ -129,6 +129,15 @@ python3 -m http.server 8000
 - 나무의 먹선, 나뭇결, 톤은 텍스처가 아니라 `view.js`의 셰이더가 그립니다. `?test`를 붙이면 `window.N.auto()`로 조각을 하나씩 자동으로 놓을 수 있습니다
 - 에셋을 바꾸면 `noah/CREDITS.md`와 메뉴의 출처를 함께 고치세요
 
+## 아브라함: `abraham/`
+2025 중등부 수련회 사이트에 있던 달리기 게임 〈약속의 땅을 향한 여정〉만 떼어 낸 독립된 게임입니다(배포 주소는 사이트의 `/abraham/`). 빌드 과정과 라이브러리가 없고 ES 모듈로 동작하므로 로컬에서는 HTTP 서버로 여세요.
+- `core.js`는 규칙과 이야기(`STORIES`)이고 화면을 모릅니다. `step()`은 1/60초에 한 번 부릅니다. 속도, 점프, 장애물 간격과 크기는 원래 게임의 값을 그대로 옮긴 것입니다
+- `game.js`는 그림, 소리, 입력, 화면 전환입니다. 세계 좌표는 땅이 `y=240`이고, 창 크기에 따라 보이는 너비(가로 800 이상, 세로 560)와 하늘 높이만 달라집니다
+- 까마귀는 점프로 못 피하고 슬라이드(`↓` 키, SLIDE 단추)로만 피합니다. 원래 게임의 규칙입니다
+- 저장은 `localStorage`의 `abraham.v1`(기록 10개, 소리 설정)입니다. 수련회 사이트의 순위 API는 쓰지 않습니다. 참가자 이름이 들어 있으니 연결하지 마세요
+- `?test`를 붙이면 저절로 돌지 않고 `window.A.step(프레임 수)`로 진행합니다
+- 에셋을 바꾸면 `abraham/CREDITS.md`도 고치세요
+
 ## 공통 계정: `shared/`
 - `shared/auth.js`: Firebase Auth(Google 로그인 팝업)와 Cloud Firestore(`bible-games-db`, `asia-southeast1`) 기반 공통 SSO·클라우드 저장 모듈. `firebase-applet-config.json`을 불러 `solomon/`과 `noah/`가 Google 로그인 세션을 공유하고 `/game_saves/{uid}_{gameId}`에 진행을 동기화합니다
 - `firebase-blueprint.json`·`firestore.rules`: `/game_saves/{saveId}` 데이터 모델 및 본인 전용 보안 규칙
