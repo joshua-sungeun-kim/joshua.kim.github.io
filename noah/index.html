@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>노아의 방주</title>
+<meta name="description" content="설계도에 나무를 맞춰 쌓아 노아의 방주를 짓는 게임. 바닥을 놓는 1장과 1층을 세우는 2장, 마흔 해를 할 수 있습니다.">
+<meta name="theme-color" content="#1f1813">
+<meta property="og:title" content="노아의 방주">
+<meta property="og:description" content="설계도에 나무를 맞춰 쌓아 백이십 년 동안 방주를 짓습니다.">
+<meta property="og:image" content="img/title.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="방주를 짓는 공사장"></canvas>
+
+<header id="hud" hidden>
+  <div class="year"><b id="yr"></b><span id="ttl"></span></div>
+  <div id="bays" role="img"></div>
+  <div class="wood" title="목재"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l11-5 7 3v8l-11 5-7-3z"/><path d="M3 9l7 3 11-5M10 12v8"/></svg><span class="sr">목재</span><b id="tim"></b></div>
+  <button id="mbtn" aria-label="메뉴"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<p id="say" role="status" aria-live="polite" hidden></p>
+
+<section id="tray" hidden aria-label="쓸 나무">
+  <div id="pcs"></div>
+  <div class="tools">
+    <button id="bturn"><kbd>R</kbd>돌리기</button>
+    <button id="bsaw"><kbd>T</kbd>톱질 <small id="sawc"></small></button>
+    <button id="bhelp"><kbd>H</kbd>도움말</button>
+    <button id="bback"><kbd>⌫</kbd>되돌리기</button>
+  </div>
+</section>
+<div id="drag" aria-hidden="true"></div>
+
+<section id="title" class="full">
+  <div class="in">
+    <h1>노아의 방주</h1>
+    <p>나무를 맞춰 쌓아 백이십 년 동안 배를 짓습니다.<br>지금은 바닥을 놓고 1층을 세우는 마흔 해까지 할 수 있습니다.</p>
+    <button id="go" class="big">시작하기</button>
+  </div>
+</section>
+
+<section id="prep" class="panel" hidden></section>
+<section id="result" class="panel" hidden></section>
+
+<section id="story" class="full" hidden aria-label="이야기">
+  <div class="pic"><img id="sim" alt=""></div>
+  <div class="txt">
+    <h2 id="sti"></h2><p id="sta"></p>
+    <div id="sli" tabindex="0"></div>
+    <div id="sop"></div>
+    <div class="snav"><button id="sall" class="quiet">한꺼번에 보기</button><button id="snx" class="big">다음</button></div>
+  </div>
+</section>
+
+<section id="menu" class="full" hidden role="dialog" aria-label="메뉴"></section>
+<section id="end" class="full" hidden></section>
+<noscript>이 게임은 자바스크립트를 켜야 할 수 있습니다.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
