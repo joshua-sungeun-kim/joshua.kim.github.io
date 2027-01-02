@@ -113,7 +113,7 @@ python3 -m http.server 8000
 - 능력치는 반드시 `gain()`으로 올리세요. 높을수록 천천히 오르게 하는 계산이 그 안에 있습니다. 지혜는 고른 답의 점수(`S.W`)와 능력치 합의 4분의 1을 더한 값(`wisdom()`)입니다. 수치를 바꾸면 처음부터 엔딩까지 자동으로 돌려 점수가 너무 쉽게 차지 않는지 확인하세요
 - 일정 결과는 계산을 마치고 저장한 뒤에 보여 줍니다(`phase:"ran"`). 새로고침으로 결과를 다시 뽑을 수 없게 하려는 것입니다
 - 그림 이름: `r0~r3` 나이별 방, `a-*` 활동 장면, `f-*` 인물, `p-나이+번호` 옷 입은 솔로몬(1 목자, 2 학자, 3 예복), `items.webp` 물건 28개를 모은 한 장(순서는 `raise.js`의 `ICON`)
-- 계정·클라우드 저장은 `solomon/account.js`(ES 모듈, `shared/auth.js` 사용)가 맡습니다. `game.js`의 `window.SolomonAccount` 브리지로 진행(`solomon-maker-v2`), 엔딩(`solomon-maker-endings`), 놀이마당(`solomon-maker-mini`)을 `public.game_saves`(`game_id = 'solomon'`)에 동기화합니다
+- 계정·클라우드 저장은 `solomon/account.js`(ES 모듈, `shared/auth.js` 사용)가 맡습니다. `game.js`의 `window.SolomonAccount` 브리지로 진행(`solomon-maker-v2`), 엔딩(`solomon-maker-endings`), 놀이마당(`solomon-maker-mini`)을 Firestore `game_saves/{uid}_solomon` 문서에 동기화합니다
 
 ## 노아의 방주: `noah/`
 설계도에 나무를 맞춰 쌓아 방주를 짓는 게임입니다(배포 주소는 사이트의 `/noah/`). 지금은 2장(1~20년 바닥, 21~40년 1층)까지 있고 전체 설계는 `docs/superpowers/specs/2027-01-01-noah-ark-design.md`에 있습니다. 빌드 과정 없이 ES 모듈로 동작하며 `david/vendor/three.min.js`를 함께 씁니다. 로컬에서는 HTTP 서버로 여세요.
@@ -124,13 +124,13 @@ python3 -m http.server 8000
 - 들보(5)는 맨 위층 붉은 자리에만 놓습니다. 그 아래 빈자리가 다 차 있고, 서로 떨어진 받침 두 곳 이상에 걸쳐야 하며, 자를 수 없습니다(`Bay.beam`, `held`)
 - 공사장의 사람은 `mdl/이름.json`(뼈 15개와 비중, 모양)과 `mdl/move.json`(모션캡처)을 `js/folk.js`가 움직입니다. 노아는 목판화 그림을 TRELLIS.2로 입체로 만든 모델(`noah.webp` 텍스처)이고 나머지 여덟 명은 같은 방식으로 바꾸는 중입니다. 만드는 법과 원본 그림은 `noah/tools/folk/`에 있습니다. 손에 드는 연장은 `LOOK` 표로 정합니다. 생김새를 바꾸면 `img/face-*.webp`와 맞추세요. 나할과 함은 `main.js`의 `JOIN`에 적힌 이야기를 본 뒤에 합류하고, 아이들의 키는 `BORN`(태어난 해)으로 정합니다. 사람이 서는 자리는 `clear()`로 기둥 밑동을 피합니다
 - 이야기의 `{ on: 고른 것, l: [...] }`은 앞에서 그것을 고른 사람에게만 나오고, 사람 이야기의 `from`은 그해부터 열린다는 뜻입니다
-- 저장은 `localStorage`의 `noah.v1`입니다. 진행은 해(`year`)와 단계(`phase`), 본 이야기는 `id`로 남기므로 이야기 `id`를 바꾸지 마세요. 로그인 시 `public.game_saves`(`game_id = 'noah'`)에 자동 동기화됩니다
+- 저장은 `localStorage`의 `noah.v1`입니다. 진행은 해(`year`)와 단계(`phase`), 본 이야기는 `id`로 남기므로 이야기 `id`를 바꾸지 마세요. 로그인 시 Firestore `game_saves/{uid}_noah` 문서에 자동 동기화됩니다
 - 성경 본문은 `{ v, t }`로만 적고 개역한글(1961)과 대조하세요. 하나님의 말씀은 본문에 있는 것만 씁니다
 - 나무의 먹선, 나뭇결, 톤은 텍스처가 아니라 `view.js`의 셰이더가 그립니다. `?test`를 붙이면 `window.N.auto()`로 조각을 하나씩 자동으로 놓을 수 있습니다
 - 에셋을 바꾸면 `noah/CREDITS.md`와 메뉴의 출처를 함께 고치세요
 
 ## 공통 계정: `shared/`
-- `shared/auth.js`: `david/js/account.js`와 같은 Supabase 프로젝트(`david-game`) 및 `storageKey: 'david.auth'`를 공유하는 공통 SSO·클라우드 저장 모듈(`david/vendor/auth.min.js` 재사용). `solomon/`과 `noah/`가 이 모듈로 `public.game_saves` 테이블에 진행을 동기화합니다
-- `shared/supabase-game-saves.sql`: `public.game_saves` 테이블 및 본인만 접근하는 RLS 정책 정의(Supabase SQL Editor에서 실행)
-- `shared/privacy.html`: 다윗·솔로몬·노아 공통 게임 계정 개인정보 처리방침
+- `shared/auth.js`: Firebase Auth(Google 로그인 팝업)와 Cloud Firestore(`bible-games-db`, `asia-southeast1`) 기반 공통 SSO·클라우드 저장 모듈. `firebase-applet-config.json`을 불러 `solomon/`과 `noah/`가 Google 로그인 세션을 공유하고 `/game_saves/{uid}_{gameId}`에 진행을 동기화합니다
+- `firebase-blueprint.json`·`firestore.rules`: `/game_saves/{saveId}` 데이터 모델 및 본인 전용 보안 규칙
+- `shared/privacy.html`: 솔로몬·노아 공통 게임 계정 개인정보 처리방침
 

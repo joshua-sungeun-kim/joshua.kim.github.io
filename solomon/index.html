@@ -7,9 +7,6 @@
 <meta property="og:title" content="솔로몬 메이커">
 <meta property="og:description" content="일곱 날의 이야기와 일곱 가지 미니게임으로 솔로몬을 지혜의 왕으로 키워 보세요.">
 <meta property="og:image" content="https://joshua-sungeun-kim.github.io/joshua.kim.github.io/solomon/img/s23.jpg">
-<script>
-{ const q = new URLSearchParams(location.search); if (q.has('code') || q.has('error')) { window.authBack = { code: q.get('code'), error: q.get('error') }; for (const k of ['code', 'error', 'error_code', 'error_description']) q.delete(k); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); } }
-</script>
 <link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--lapis:#1e44a8;--deep:#132d75;--stone:#fffdf8;--ink:#1a2140;--soft:#566080;--pome:#b5202f;--line:#d5d9e6}
@@ -259,10 +256,10 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
  <div class="acct-card">
   <h2 id="acctTitle">계정</h2>
   <div class="acct-box" id="acctIn">
-   <p>로그인하면 진행 상황과 본 엔딩, 놀이마당 기록이 계정에 저장되어 휴대폰과 PC에서 이어 할 수 있습니다. 〈목자, 다윗〉, 〈노아의 방주〉와 같은 계정으로 연결됩니다.</p>
-   <button class="with" id="with-kakao" data-acct="kakao" type="button" hidden></button>
-   <button class="with" id="with-google" data-acct="google" type="button" hidden></button>
+   <p>Google 계정으로 로그인하면 진행 상황과 본 엔딩, 놀이마당 기록이 클라우드에 저장되어 휴대폰과 PC에서 이어 할 수 있습니다. 〈노아의 방주〉와 같은 계정으로 연결됩니다.</p>
+   <button class="with" id="with-google" data-acct="google" type="button"></button>
    <p class="note" id="acctWeb" hidden>Google 로그인은 앱 안에서 열린 화면에서는 쓸 수 없습니다. 크롬이나 사파리로 열어 주세요.</p>
+   <p class="note" id="acctPop" hidden>로그인 창이 막히면 <a id="acctPopLink" href="./" target="_blank" rel="noopener noreferrer">새 브라우저 창에서 열어 로그인하기</a>를 눌러 주세요.</p>
    <p class="note">로그인하지 않아도 게임은 끝까지 할 수 있습니다. 만 14세 미만은 로그인하지 않고 이용해 주세요. <a href="../shared/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
   </div>
   <div class="acct-box" id="acctOn" hidden>

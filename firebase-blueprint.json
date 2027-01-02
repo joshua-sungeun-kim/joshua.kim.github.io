@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "GameSave": {
+      "title": "Game Save",
+      "description": "Per-user cloud save snapshot for a specific game (solomon or noah). Game state JSON is serialized into payload to preserve nested puzzle arrays and bound document size.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner (immutable)",
+          "maxLength": 128
+        },
+        "gameId": {
+          "type": "string",
+          "description": "Identifier of the game ('solomon' or 'noah', immutable)",
+          "enum": ["solomon", "noah"]
+        },
+        "payload": {
+          "type": "string",
+          "description": "JSON-serialized game progress snapshot",
+          "minLength": 2,
+          "maxLength": 131072
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp in milliseconds of the save",
+          "minimum": 0,
+          "maximum": 4102444800000
+        }
+      },
+      "required": ["ownerId", "gameId", "payload", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/game_saves/{saveId}": {
+      "schema": "GameSave",
+      "description": "Private per-user game saves keyed deterministically by '{ownerId}_{gameId}'."
+    }
+  }
+}

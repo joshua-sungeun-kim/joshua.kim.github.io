@@ -9,4 +9,4 @@
 - 낙타 열일곱 마리처럼 화면에 ‘전해 오는 이야기’로 표시한 이야기: 여러 나라에 전해 오는 이야기를 새로 쓴 글
 - 미니게임 문제: 직접 만든 것(백향목 길은 프로그램으로 만들고 가장 짧은 풀이를 계산해 넣음)
 - 화면 구성: Subframe 프로젝트(https://app.subframe.com/32c7b89f0eab)의 "솔로몬 메이커 화면" 캔버스에서 먼저 그려 본 뒤 옮김
-- 로그인: Supabase auth-js (MIT), `david/vendor/auth.min.js`와 `shared/auth.js`를 함께 씀
+- 로그인·저장: Firebase Auth & Cloud Firestore (Apache 2.0), `shared/auth.js`를 함께 씀

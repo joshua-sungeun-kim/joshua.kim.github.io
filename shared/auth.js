@@ -1,120 +1,98 @@
-// 공통 계정·세션(SSO)과 게임별 클라우드 저장(Supabase).
-// david/js/account.js와 같은 프로젝트 및 storageKey('david.auth')를 써서
-// 다윗·솔로몬·노아 등 사이트 안의 모든 게임이 로그인 세션을 자동으로 공유한다.
+// 공통 Google 로그인(SSO)과 게임별 클라우드 저장(Firebase Auth + Cloud Firestore).
+// 같은 오리진(joshua-sungeun-kim.github.io)의 솔로몬 메이커와 노아의 방주가
+// 동일한 Firebase 프로젝트 세션을 자동으로 공유한다.
 // 로그인은 선택이며, 오프라인이거나 서버에 닿지 못하면 브라우저 저장만으로 그대로 동작한다.
 
-export const SUPABASE_URL = 'https://vxnyaglfneqjitlbuyei.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_8n1GrnqQLSTfCMORlJUjrA_TjJ04hpE'; // 공개용 키. 보호는 DB의 행 단위 권한(RLS)이 맡는다
-export const STORAGE_KEY = 'david.auth';
-export const WEBVIEW = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent);
-
+const FB_VER = '11.6.0';
+const FB_BASE = `https://www.gstatic.com/firebasejs/${FB_VER}`;
 const ALLOWED_HOST = /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/;
-const PROVIDERS = ['kakao', 'google'];
+const GAME_IDS = ['solomon', 'noah'];
+const MAX_PAYLOAD_LEN = 131072;
 
-export const PROVIDER_ICON = {
-  kakao: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.7 4.9 4.4 6.2l-.9 3.3c-.1.4.3.6.6.4l3.9-2.6 1.4.1c5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z"/></svg>',
-  google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.2v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.2a11 11 0 0 0 0 9.8l3.6-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.6l3.1-3.1A11 11 0 0 0 2.2 7.1l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>',
-};
+export const WEBVIEW = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent);
+export const IN_IFRAME = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
+export const GOOGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.2v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.2a11 11 0 0 0 0 9.8l3.6-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.6l3.1-3.1A11 11 0 0 0 2.2 7.1l3.6 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>';
+
+export const OperationType = Object.freeze({
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write',
+});
 
 export function nicknameOf(user) {
   return String(
-    user?.user_metadata?.name ||
-    user?.user_metadata?.full_name ||
-    user?.user_metadata?.preferred_username ||
+    user?.displayName ||
+    user?.email?.split('@')[0] ||
     '플레이어'
   ).slice(0, 20);
 }
 
+export function standaloneHref() {
+  const url = new URL(window.location.href);
+  if (url.hostname === '127.0.0.1') url.hostname = 'localhost';
+  return url.toString();
+}
+
 let bootPromise = null;
 
-function takeAuthBack() {
-  if (window.authBack) {
-    const back = window.authBack;
-    delete window.authBack;
-    return back;
-  }
-  const q = new URLSearchParams(location.search);
-  if (!q.has('code') && !q.has('error')) return null;
-  const back = { code: q.get('code'), error: q.get('error') };
-  for (const k of ['code', 'error', 'error_code', 'error_description']) q.delete(k);
-  history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash);
-  return back;
+function handleFirestoreError(auth, error, operationType, path) {
+  const u = auth?.currentUser;
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    operationType,
+    path,
+    authInfo: {
+      userId: u?.uid,
+      email: u?.email,
+      emailVerified: u?.emailVerified,
+      isAnonymous: u?.isAnonymous,
+      tenantId: u?.tenantId,
+      providerInfo: u?.providerData?.map(p => ({ providerId: p.providerId, email: p.email })) || [],
+    },
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
 }
 
 /**
- * Supabase AuthClient를 한 번만 초기화하고, OAuth PKCE 복귀 코드를 처리한다.
- * 허용된 호스트(github.io, localhost)가 아니거나 오프라인이면 ready: false를 돌려준다.
+ * Firebase App / Auth / Firestore를 한 번만 초기화한다.
+ * 허용된 호스트가 아니거나 오프라인이면 ready: false를 돌려준다.
  */
-export function initAuth() {
+export function initFirebase() {
   if (bootPromise) return bootPromise;
   bootPromise = (async () => {
     if (!ALLOWED_HOST.test(location.hostname)) {
-      return { ready: false, auth: null, user: null, providers: [], back: null, backError: null };
+      return { ready: false };
     }
-    const back = takeAuthBack();
     try {
-      const [{ AuthClient }, settings] = await Promise.all([
-        import('../david/vendor/auth.min.js'),
-        fetch(`${SUPABASE_URL}/auth/v1/settings`, {
-          headers: { apikey: SUPABASE_KEY },
-          signal: AbortSignal.timeout(10000),
-        }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+      const cfgUrl = new URL('../firebase-applet-config.json', import.meta.url);
+      const [cfgRes, appMod, authMod, fsMod] = await Promise.all([
+        fetch(cfgUrl, { signal: AbortSignal.timeout(10000) }),
+        import(`${FB_BASE}/firebase-app.js`),
+        import(`${FB_BASE}/firebase-auth.js`),
+        import(`${FB_BASE}/firebase-firestore.js`),
       ]);
-      const providers = PROVIDERS.filter(p => settings.external?.[p]);
-      const auth = new AuthClient({
-        url: `${SUPABASE_URL}/auth/v1`,
-        headers: { apikey: SUPABASE_KEY },
-        storageKey: STORAGE_KEY,
-        flowType: 'pkce',
-        detectSessionInUrl: false,
-        persistSession: true,
-        autoRefreshToken: true,
-      });
-      let backError = null;
-      if (back?.code) {
-        const { error } = await auth.exchangeCodeForSession(back.code);
-        if (error) backError = 'exchange';
-      } else if (back?.error) {
-        backError = 'cancel';
-      }
-      const { data } = await auth.getSession();
-      return { ready: true, auth, user: data.session?.user || null, providers, back, backError };
-    } catch {
-      return { ready: false, auth: null, user: null, providers: [], back, backError: null };
+      if (!cfgRes.ok) throw new Error(`config HTTP ${cfgRes.status}`);
+      const config = await cfgRes.json();
+      const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(config);
+      const auth = authMod.getAuth(app);
+      const db = fsMod.getFirestore(app, config.firestoreDatabaseId);
+      return { ready: true, app, auth, db, authMod, fsMod };
+    } catch (e) {
+      console.warn('[shared/auth] Firebase 초기화 실패(로컬 저장 모드로 진행):', e);
+      return { ready: false };
     }
   })();
   return bootPromise;
 }
 
 /**
- * 로그인된 사용자의 토큰으로 Supabase REST API를 호출한다.
- */
-export async function restApi(auth, path, opts = {}) {
-  const { data } = await auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error('signed out');
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...opts,
-    signal: AbortSignal.timeout(10000),
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...opts.headers,
-    },
-  });
-  if (!r.ok) {
-    const err = new Error(`HTTP ${r.status}`);
-    err.status = r.status;
-    throw err;
-  }
-  const text = await r.text();
-  return text ? JSON.parse(text) : null;
-}
-
-/**
  * 게임별 클라우드 저장 컨트롤러를 만든다.
- * - public.game_saves (user_id, game_id, data) 테이블을 사용한다.
+ * - Firestore `/game_saves/{uid}_{gameId}` 문서를 사용한다.
  * - owner / at 메타데이터를 별도 localStorage 키에 보관해 기존 게임 저장 형식을 깨지 않는다.
  */
 export function createCloudSync({
@@ -129,16 +107,16 @@ export function createCloudSync({
   onChange = () => {},
   onToast = () => {},
 }) {
-  let auth = null;
+  let fb = null;
   let user = null;
-  let providers = [];
   let stateText = '';
   let lastSnapshot = '';
   let seenAt = 0;
   let timer = 0;
   let busy = false;
   let ready = false;
-  let tableWarned = false;
+  let needStandalone = WEBVIEW || IN_IFRAME;
+  let unsubAuth = null;
 
   const getMeta = () => {
     try {
@@ -160,8 +138,9 @@ export function createCloudSync({
       ready,
       user,
       nick: user ? nicknameOf(user) : '',
-      providers,
       webview: WEBVIEW,
+      needStandalone,
+      standaloneUrl: standaloneHref(),
       state: stateText,
       busy,
     });
@@ -176,26 +155,58 @@ export function createCloudSync({
     try { return JSON.stringify(readLocal()); } catch { return ''; }
   };
 
-  const pull = async () => {
-    const q = `game_saves?game_id=eq.${encodeURIComponent(gameId)}&select=data`;
-    const rows = await restApi(auth, q);
-    return rows?.[0]?.data ? clean(rows[0].data) : null;
+  const docPath = (uid, gid = gameId) => `game_saves/${uid}_${gid}`;
+
+  const pull = async uid => {
+    const path = docPath(uid);
+    const ref = fb.fsMod.doc(fb.db, 'game_saves', `${uid}_${gameId}`);
+    try {
+      const snap = await fb.fsMod.getDoc(ref);
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      const parsed = typeof d?.payload === 'string' ? JSON.parse(d.payload) : null;
+      if (!parsed || typeof parsed !== 'object') return null;
+      const cleaned = clean(parsed);
+      cleaned.at = Math.max(cleaned.at || 0, Number(d?.updatedAt) || 0);
+      return cleaned;
+    } catch (err) {
+      if (String(err?.code || err?.message || '').includes('permission')) {
+        handleFirestoreError(fb.auth, err, OperationType.GET, path);
+      }
+      throw err;
+    }
   };
 
-  const push = payload => restApi(auth, 'game_saves', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ user_id: user.id, game_id: gameId, data: payload }),
-  });
+  const push = async (uid, data) => {
+    const path = docPath(uid);
+    const payload = JSON.stringify(data);
+    if (payload.length > MAX_PAYLOAD_LEN) {
+      throw new Error('save payload exceeds 128KB limit');
+    }
+    const ref = fb.fsMod.doc(fb.db, 'game_saves', `${uid}_${gameId}`);
+    try {
+      await fb.fsMod.setDoc(ref, {
+        ownerId: uid,
+        gameId,
+        payload,
+        updatedAt: Number(data.at) || Date.now(),
+      });
+    } catch (err) {
+      if (String(err?.code || err?.message || '').includes('permission')) {
+        handleFirestoreError(fb.auth, err, OperationType.WRITE, path);
+      }
+      throw err;
+    }
+  };
 
   async function sync() {
-    if (!auth || !user || busy) return false;
+    if (!fb?.ready || !user || busy) return false;
     busy = true;
     clearTimeout(timer);
     mark('저장하고 있습니다');
-    const id = user.id;
+    const id = user.uid;
     try {
-      const cloud = await pull();
+      const cloud = await pull(id);
       const meta = getMeta();
       const first = meta.owner !== id;
       const idle = isIdle();
@@ -211,19 +222,18 @@ export function createCloudSync({
         out = { ...clean(null), at: 0 };
       }
 
-      if (user?.id !== id) return false;
+      if (user?.uid !== id) return false;
       out.at = out.at || Date.now();
       writeLocal(out, { idle, fromCloud: !!cloud });
       seenAt = out.at;
       setMeta(id, out.at);
       lastSnapshot = snapshot();
-      await push(out);
+      await push(id, out);
       mark('저장됨');
       return true;
     } catch (e) {
-      if (e?.status === 404 && !tableWarned) {
-        tableWarned = true;
-        console.warn(`[shared/auth] Supabase public.game_saves 테이블이 아직 없습니다. shared/supabase-game-saves.sql을 실행해 주세요.`);
+      if (String(e?.message || '').includes('the client is offline')) {
+        console.warn('[shared/auth] Firestore offline — check firebase-applet-config.json / network');
       }
       mark(navigator.onLine ? '저장하지 못했습니다. 잠시 뒤 다시 시도합니다' : '인터넷이 끊겨 이 기기에만 저장했습니다');
       clearTimeout(timer);
@@ -256,12 +266,35 @@ export function createCloudSync({
     return sync();
   }
 
-  async function signIn(provider) {
-    if (!auth) return { error: new Error('not ready') };
-    return auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: location.origin + location.pathname },
-    });
+  async function signIn() {
+    if (!fb?.ready) return { ok: false, code: 'not-ready' };
+    if (window.location.hostname === '127.0.0.1') {
+      window.location.replace(standaloneHref());
+      return { ok: false, code: 'redirecting' };
+    }
+    try {
+      const provider = new fb.authMod.GoogleAuthProvider();
+      const cred = await fb.authMod.signInWithPopup(fb.auth, provider);
+      user = cred.user;
+      needStandalone = false;
+      emit();
+      if (await sync()) {
+        onToast(`${nicknameOf(user)} 님, 환영합니다. 진행 상황을 계정에 저장합니다`, 5);
+      }
+      return { ok: true };
+    } catch (err) {
+      const code = String(err?.code || '');
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        code === 'auth/unauthorized-domain'
+      ) {
+        needStandalone = true;
+        emit();
+      }
+      return { ok: false, code };
+    }
   }
 
   function forgetLocal() {
@@ -276,73 +309,77 @@ export function createCloudSync({
   }
 
   async function signOut() {
-    if (!auth || !user) return { ok: true };
+    if (!fb?.ready || !user) return { ok: true };
     for (let i = 0; busy && i < 50; i++) await new Promise(r => setTimeout(r, 100));
     if (!await sync()) {
       return { ok: false, reason: 'sync' };
     }
     user = null;
-    await auth.signOut({ scope: 'local' }).catch(() => {});
+    await fb.authMod.signOut(fb.auth).catch(() => {});
     forgetLocal();
     onToast('로그아웃했습니다. 기록은 계정에 남아 있습니다', 4);
     return { ok: true };
   }
 
   async function deleteAccount() {
-    if (!auth || !user) return { ok: false };
+    if (!fb?.ready || !user) return { ok: false };
+    const current = fb.auth.currentUser;
+    if (!current) return { ok: false };
+    const uid = current.uid;
     try {
-      await restApi(auth, 'rpc/delete_account', { method: 'POST', body: '{}' });
+      for (const gid of GAME_IDS) {
+        const ref = fb.fsMod.doc(fb.db, 'game_saves', `${uid}_${gid}`);
+        await fb.fsMod.deleteDoc(ref).catch(err => {
+          if (String(err?.code || err?.message || '').includes('permission')) {
+            handleFirestoreError(fb.auth, err, OperationType.DELETE, docPath(uid, gid));
+          }
+        });
+      }
+      try {
+        await fb.authMod.deleteUser(current);
+      } catch (err) {
+        if (err?.code === 'auth/requires-recent-login') {
+          const provider = new fb.authMod.GoogleAuthProvider();
+          await fb.authMod.reauthenticateWithPopup(current, provider);
+          await fb.authMod.deleteUser(current);
+        } else {
+          throw err;
+        }
+      }
     } catch {
       emit();
       return { ok: false };
     }
     user = null;
-    await auth.signOut({ scope: 'local' }).catch(() => {});
     forgetLocal();
     return { ok: true };
   }
 
   async function init() {
     lastSnapshot = snapshot();
-    const res = await initAuth();
+    const res = await initFirebase();
     if (!res.ready) {
       emit();
       return;
     }
+    fb = res;
     ready = true;
-    auth = res.auth;
-    user = res.user;
-    providers = res.providers;
-    if (res.backError === 'exchange') onToast('로그인하지 못했습니다. 다시 시도해 주세요', 5);
-    else if (res.backError === 'cancel') onToast('로그인이 취소되었습니다', 4);
     emit();
 
-    if (user && await sync() && res.back?.code) {
-      onToast(`${nicknameOf(user)} 님, 환영합니다. 진행 상황을 계정에 저장합니다`, 5);
-    }
-
-    auth.onAuthStateChange((ev, s) => {
-      if (ev === 'SIGNED_OUT' && user) {
-        user = null;
+    unsubAuth = fb.authMod.onAuthStateChanged(fb.auth, async nextUser => {
+      const prevId = user?.uid || '';
+      const nextId = nextUser?.uid || '';
+      user = nextUser || null;
+      if (!user) {
         stateText = '';
+        seenAt = 0;
         emit();
-      } else if (s?.user && user?.id === s.user.id) {
-        user = s.user;
-        emit();
+        return;
       }
-    });
-
-    // 다른 탭(예: 다윗/솔로몬/노아)에서 로그인·로그아웃했을 때 세션 동기화
-    window.addEventListener('storage', async e => {
-      if (e.key !== STORAGE_KEY || !auth) return;
-      const { data } = await auth.getSession().catch(() => ({ data: { session: null } }));
-      const nextUser = data.session?.user || null;
-      if (nextUser?.id === user?.id) return;
-      user = nextUser;
-      stateText = '';
-      seenAt = 0;
       emit();
-      if (user && isIdle()) setTimeout(sync, 0);
+      if (nextId !== prevId) {
+        await sync();
+      }
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -358,7 +395,7 @@ export function createCloudSync({
     signIn,
     signOut,
     deleteAccount,
+    destroy: () => { unsubAuth?.(); clearTimeout(timer); },
     get user() { return user; },
-    get providers() { return providers; },
   };
 }

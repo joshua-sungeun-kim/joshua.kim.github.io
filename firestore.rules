@@ -1,0 +1,72 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection game_saves (ID: "{ownerId}_{gameId}") ->
+//   ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//   gameId: string (required, immutable, in ['solomon', 'noah'])
+//   payload: string (required, JSON-serialized game state, size 2..131072)
+//   updatedAt: number (required, epoch ms, 0..4102444800000)
+//
+// Access Matrix:
+// Collection game_saves ->
+//   get: owner only (saveId matches "{uid}_solomon" or "{uid}_noah", and if doc exists resource.data.ownerId == request.auth.uid)
+//   list: owner only (resource.data.ownerId == request.auth.uid)
+//   create: owner only (saveId == "{uid}_{gameId}", ownerId == request.auth.uid, strict schema validation)
+//   update: owner only (mutable fields: payload, updatedAt; ownerId and gameId immutable; strict schema validation)
+//   delete: owner only (saveId matches "{uid}_solomon" or "{uid}_noah", and if doc exists resource.data.ownerId == request.auth.uid)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwnSaveId(saveId) {
+      return isAuthenticated() && (
+        saveId == request.auth.uid + '_solomon' ||
+        saveId == request.auth.uid + '_noah'
+      );
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidGameSave(data) {
+      return data.keys().hasAll(['ownerId', 'gameId', 'payload', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'gameId', 'payload', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.gameId is string
+        && data.gameId in ['solomon', 'noah']
+        && data.payload is string
+        && data.payload.size() >= 2
+        && data.payload.size() <= 131072
+        && data.updatedAt is number
+        && data.updatedAt >= 0
+        && data.updatedAt <= 4102444800000;
+    }
+
+    match /game_saves/{saveId} {
+      allow get: if isOwnSaveId(saveId)
+        && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwnSaveId(saveId)
+        && isValidGameSave(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && saveId == request.resource.data.ownerId + '_' + request.resource.data.gameId;
+      allow update: if isOwnSaveId(saveId)
+        && resource.data.ownerId == request.auth.uid
+        && isValidGameSave(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'gameId']);
+      allow delete: if isOwnSaveId(saveId)
+        && (resource == null || resource.data.ownerId == request.auth.uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

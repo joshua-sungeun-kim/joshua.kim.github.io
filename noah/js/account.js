@@ -1,8 +1,7 @@
-// 노아의 방주 계정·클라우드 저장 연동 (shared/auth.js 사용)
-import { createCloudSync, PROVIDER_ICON } from '../../shared/auth.js';
+// 노아의 방주 계정·클라우드 저장 연동 (Firebase Auth + Firestore via shared/auth.js)
+import { createCloudSync, GOOGLE_ICON } from '../../shared/auth.js';
 import { migrate, fresh } from './core.js';
 
-const LABEL = { kakao: '카카오 로그인', google: 'Google로 로그인' };
 const PHASES = new Set(['intro', 'prep', 'build', 'result', 'after', 'end']);
 const PHASE_RANK = { intro: 0, prep: 1, build: 2, result: 3, after: 4, end: 5 };
 
@@ -20,7 +19,7 @@ function stripLocalAudio(s) {
 
 export function initAccount({ lastYear, readState, applyState, resetState, isIdle, onUpdate = () => {} }) {
   const $ = id => document.getElementById(id);
-  let lastInfo = { ready: false, user: null, nick: '', providers: [], webview: false, state: '', busy: false };
+  let lastInfo = { ready: false, user: null, nick: '', webview: false, needStandalone: false, standaloneUrl: '', state: '', busy: false };
   let opener = null;
   let toastTimer = 0;
 
@@ -46,25 +45,22 @@ export function initAccount({ lastYear, readState, applyState, resetState, isIdl
     return { save: useMine ? mine.save : cloud.save, at: Math.max(mine.at || 0, cloud.at || 0) };
   }
 
-  for (const p of ['kakao', 'google']) {
-    $('with-' + p).innerHTML = `${PROVIDER_ICON[p]}${LABEL[p]}`;
-  }
+  $('with-google').innerHTML = `${GOOGLE_ICON}Google로 로그인`;
 
   function draw(info) {
     lastInfo = info;
     const on = !!info.user;
-    const available = info.ready && (on || info.providers.length > 0);
     const btn = $('acctOpen');
-    btn.hidden = !available;
+    btn.hidden = !info.ready;
     btn.textContent = on ? `${info.nick} 님` : '로그인하고 저장하기';
     $('acctIn').hidden = on;
     $('acctOn').hidden = !on;
     $('acctWho').textContent = on ? `${info.nick} 님으로 로그인했습니다` : '';
     $('acctState').textContent = info.state;
-    for (const p of ['kakao', 'google']) {
-      $('with-' + p).hidden = !info.providers.includes(p) || (p === 'google' && info.webview);
-    }
-    $('acctWeb').hidden = !(info.webview && info.providers.includes('google'));
+    $('with-google').hidden = info.webview;
+    $('acctWeb').hidden = !info.webview;
+    $('acctPop').hidden = !info.needStandalone || info.webview;
+    $('acctPopLink').href = info.standaloneUrl;
     $('acctDel').textContent = '계정과 저장 기록 삭제';
     $('acctDel').dataset.sure = '';
     onUpdate(info);
@@ -119,16 +115,25 @@ export function initAccount({ lastYear, readState, applyState, resetState, isIdl
         if (!b.dataset.sure) {
           b.dataset.sure = '1';
           b.textContent = '정말 삭제하려면 한 번 더 누르세요';
-          $('acctMsg').textContent = '계정을 삭제하면 이 사이트의 모든 게임 저장 기록이 함께 삭제되며 되돌릴 수 없습니다';
+          $('acctMsg').textContent = '계정을 삭제하면 〈노아의 방주〉와 〈솔로몬 메이커〉 저장 기록이 함께 삭제되며 되돌릴 수 없습니다';
           return;
         }
         const res = await sync.deleteAccount();
         if (!res.ok) $('acctMsg').textContent = '삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요';
         else $('acctMsg').textContent = '계정과 저장 기록을 모두 삭제했습니다';
-      } else {
-        $('acctMsg').textContent = '로그인 화면으로 이동합니다';
-        const { error } = await sync.signIn(act);
-        if (error) $('acctMsg').textContent = '로그인 화면을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요';
+      } else if (act === 'google') {
+        $('acctMsg').textContent = 'Google 로그인 창을 여는 중입니다';
+        const res = await sync.signIn();
+        if (res.ok) {
+          $('acctMsg').textContent = '';
+          close();
+        } else if (res.code === 'auth/popup-closed-by-user' || res.code === 'auth/cancelled-popup-request') {
+          $('acctMsg').textContent = '로그인이 취소되었습니다';
+        } else if (res.code === 'auth/popup-blocked') {
+          $('acctMsg').textContent = '팝업이 차단되었습니다. 팝업 허용 후 다시 누르거나 아래 링크로 새 창에서 열어 주세요';
+        } else {
+          $('acctMsg').textContent = '로그인 화면을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요';
+        }
       }
     } catch {
       $('acctMsg').textContent = '연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요';
@@ -144,7 +149,7 @@ export function initAccount({ lastYear, readState, applyState, resetState, isIdl
     flush: () => sync.flush(),
     open,
     close,
-    isAvailable: () => lastInfo.ready && (!!lastInfo.user || lastInfo.providers.length > 0),
+    isAvailable: () => lastInfo.ready,
     label: () => lastInfo.user ? `계정 (${lastInfo.nick} 님)` : '로그인하고 저장하기',
   };
 }
